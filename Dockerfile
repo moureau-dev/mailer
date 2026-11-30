@@ -37,8 +37,8 @@ COPY packages/client/package.json packages/client/
 COPY packages/landing/package.json packages/landing/
 RUN bun install --frozen-lockfile --production --filter '@mailer/core' --filter '@mailer/server'
 
-# The JSX setting templates are compiled with.
-COPY tsconfig.json ./
+# The JSX setting templates are compiled with, and the guide served at /llms.txt.
+COPY tsconfig.json llms.txt ./
 # The migrations travel with core's sources.
 COPY packages/core/src packages/core/src
 COPY packages/server/src packages/server/src

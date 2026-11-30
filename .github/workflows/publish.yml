@@ -1,0 +1,62 @@
+name: Publish to npm
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Ref to publish from (optional; defaults to the default branch)"
+        required: false
+        type: string
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          # Manual runs publish the requested ref, or the default branch when
+          # the box is left empty. Release runs check out the release tag.
+          ref: ${{ inputs.ref || github.ref_name }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Sync the SDK's version to the release tag
+        if: github.event_name == 'release'
+        working-directory: packages/sdk-js
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          node -e "const fs=require('fs');const p='package.json';const j=JSON.parse(fs.readFileSync(p));j.version=process.argv[1];fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n')" "$VERSION"
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Run tests
+        run: bun test --bail
+
+      - name: Build the SDK
+        run: bun run build:sdk
+
+      - name: Publish the SDK to npm
+        # Scoped packages default to private; `--access public` publishes them
+        # publicly (free). publishConfig.access in package.json also covers
+        # local `npm publish` runs.
+        working-directory: packages/sdk-js
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

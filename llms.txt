@@ -1,0 +1,242 @@
+# Mailer - AI Reference Guide
+
+Mailer is a self-hosted transactional email service. You write email templates with React Email in its dashboard, declare each template's variables, create API keys, and send through an SMTP relay you already run. It has a JavaScript SDK, `@moureau/mailer`, built on Eden Treaty over an Elysia API.
+
+**Do not invent routes, methods, options or response shapes.** Everything below is the whole public surface. If it is not listed here, it does not exist.
+
+Source: https://github.com/moureau-dev/mailer
+
+---
+
+## What exists and what does not
+
+Exists:
+
+- Sending one email at a time, by template or with raw HTML or text.
+- Reading the status of an email your key sent.
+
+Does not exist:
+
+- Delivery tracking, opens, clicks, bounces or webhooks. `sent` means the relay accepted the message.
+- Attachments, scheduling, batch sends, audiences or broadcasts.
+- Managing templates or API keys through the API. Those are done in the dashboard at `/app`, or with the command line on the server.
+- A browser SDK. An API key must stay on a server.
+
+---
+
+## SDK setup
+
+```bash
+bun add @moureau/mailer
+```
+
+```ts
+import { Mailer } from "@moureau/mailer";
+
+const mailer = new Mailer({
+  apiKey: process.env.MAILER_API_KEY!, // starts with mlr_
+  // baseUrl defaults to "https://mailer.moureau.dev". Set it for your own instance.
+});
+```
+
+The constructor throws `MailerConfigError` when `apiKey` is missing or does not start with `mlr_`, or when `baseUrl` is not an http or https URL.
+
+`MailerOptions`:
+
+| Option | Type | Notes |
+| --- | --- | --- |
+| `apiKey` | `string` | Required. Created in the dashboard under API keys. Shown once. |
+| `baseUrl` | `string` | Optional. Your instance's address. |
+| `fetch` | a fetch function | Optional. Replaces the global `fetch`. |
+
+---
+
+## Results
+
+Every method resolves to `{ data, error }`. Exactly one of them is `null`. **No method throws for a refused request**, so check `error` first:
+
+```ts
+const { data, error } = await mailer.emails.send({ ... });
+if (error) {
+  console.error(error.code, error.message);
+  return;
+}
+console.log(data.id);
+```
+
+`error` is a `MailerApiError`: `message` (text), `code` (see Error codes), `status` (the HTTP status, or `0` when the request never got an answer) and `details` (an object, often empty).
+
+---
+
+## Sending with a template
+
+```ts
+const { data, error } = await mailer.emails.send({
+  to: "person@example.com",
+  template: "export-complete", // the template's slug
+  variables: { name: "Ada", archive: "exports/2026-11-13.zip" },
+});
+// data: { id: string } - the email's id in the send log
+```
+
+- `variables` must match what the template declares. A required variable that is missing is `MISSING_VARIABLE`, one that is not declared is `UNKNOWN_VARIABLE`, and a value of the wrong type is `INVALID_VARIABLE`. Each names the variable in `error.details.variable`.
+- A variable's type is `string`, `number`, `boolean` or `json` (any JSON value, for lists and objects).
+- The subject comes from the template, with `{{name}}` placeholders filled from the variables. Pass `subject` to replace it.
+- From comes from the template, or the instance's default. Pass `from` to replace it; its domain must be one the instance allows.
+
+## Sending raw content
+
+```ts
+const { data, error } = await mailer.emails.send({
+  to: ["a@example.com", "b@example.com"],
+  subject: "Your export is complete",
+  html: "<p>The archive is ready.</p>",
+  text: "The archive is ready.", // optional; html, text, or both
+});
+```
+
+Raw content needs a `subject`. A send uses a template or raw content, never both.
+
+## The message
+
+`mailer.emails.send(message)` takes:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `to` | `string \| string[]` | Required. `a@b.co` or `Name <a@b.co>`. |
+| `cc`, `bcc` | `string \| string[]` | Optional. |
+| `from` | `string` | Optional. Must use an allowed domain. |
+| `replyTo` | `string` | Optional. |
+| `subject` | `string` | Required for raw content. Replaces a template's subject. At most 255 characters. |
+| `template` | `string` | A template's slug. |
+| `variables` | `Record<string, unknown>` | Only with `template`. |
+| `html` | `string` | Raw content. |
+| `text` | `string` | Raw content. |
+
+A send may have at most 50 recipients, counting `to`, `cc` and `bcc`. An address that appears twice is sent to once.
+
+## Reading an email
+
+```ts
+const { data, error } = await mailer.emails.get(id);
+// data: the email's row in the send log
+```
+
+A key reads only the emails it sent. Another key's email is `EMAIL_NOT_FOUND`.
+
+The row:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | `string` | |
+| `status` | `"sent" \| "failed"` | `sent`: the relay accepted it. `failed`: the relay refused it. |
+| `error` | `string \| null` | What the relay said, for a failed send. |
+| `messageId` | `string \| null` | The id the relay gave the message. |
+| `templateSlug` | `string \| null` | `null` for raw content. |
+| `fromAddress` | `string` | |
+| `recipients` | `{ to: string[]; cc: string[]; bcc: string[] }` | Bare, lowercased addresses. |
+| `subject` | `string` | |
+| `apiKeyId`, `apiKeyName` | `string \| null` | The key that sent it. |
+| `sentBy` | `string \| null` | Set for a test send from the dashboard or the command line. |
+| `createdAt` | `number` | Unix seconds. |
+
+Message bodies are not stored.
+
+---
+
+## Error codes
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `INVALID_API_KEY` | 401 | The key is missing, malformed, rotated or deleted. |
+| `VALIDATION` | 400 | The request body is not the shape above. |
+| `INVALID_ADDRESS` | 422 | A recipient, From or Reply-To is not an email address. |
+| `INVALID_FROM_DOMAIN` | 422 | From uses a domain the instance does not allow. |
+| `TOO_MANY_RECIPIENTS` | 422 | More than 50 recipients. |
+| `INVALID_CONTENT` | 422 | Template and raw content together, neither, or no subject. `details.field` names the field. |
+| `TEMPLATE_NOT_FOUND` | 404 | No template has that slug. |
+| `MISSING_VARIABLE` | 422 | A required variable has no value. |
+| `UNKNOWN_VARIABLE` | 422 | A variable the template does not declare. |
+| `INVALID_VARIABLE` | 422 | A value of the wrong type. `details.expected` names the type. |
+| `RENDER_FAILED` | 422 | The template threw while rendering with these values. |
+| `RENDER_TIMEOUT` | 422 | The template did not finish rendering in time. |
+| `RATE_LIMITED` | 429 | Too many sends for this key. `details.retryAfterSeconds` says when to retry. |
+| `RELAY_REJECTED` | 502 | The relay refused the message. `details.emailId` is the failed row in the log. |
+| `EMAIL_NOT_FOUND` | 404 | No such email, or it was sent by another key. |
+| `UNKNOWN` | any | The answer was not Mailer's, or the request never arrived (`status` 0). SDK only. |
+
+---
+
+## HTTP API
+
+The SDK is a thin layer over two routes. Use them directly from any language.
+
+Authentication: `Authorization: Bearer mlr_...` on every request.
+
+### `POST /v1/emails`
+
+Body: the message above, as JSON. Answer: `{ "id": "..." }`.
+
+```bash
+curl https://mailer.moureau.dev/v1/emails \
+  -H "Authorization: Bearer $MAILER_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"to":"person@example.com","template":"export-complete","variables":{"name":"Ada"}}'
+```
+
+### `GET /v1/emails/:id`
+
+Answer: `{ "email": { ...the row above } }`.
+
+### Refusals
+
+Every refusal is JSON with the status from the table above:
+
+```json
+{ "error": "required variable \"name\" has no value", "code": "MISSING_VARIABLE", "details": { "variable": "name" } }
+```
+
+`details` is left out when there are none. A `RATE_LIMITED` answer also carries a `Retry-After` header.
+
+---
+
+## Templates
+
+A template is one TSX module whose default export is a React component. Its props are the template's variables. It is written in the dashboard, not sent through the API.
+
+```tsx
+import { Body, Container, Heading, Html, Text } from "react-email";
+
+export default function ExportComplete({ name, archive }: { name: string; archive: string }) {
+  return (
+    <Html>
+      <Body>
+        <Container>
+          <Heading>Your export is complete</Heading>
+          <Text>Hello {name}, your archive is at {archive}.</Text>
+        </Container>
+      </Body>
+    </Html>
+  );
+}
+```
+
+- Import components and `render` helpers from `react-email` (version 6, one package).
+- A template is identified by its slug: lowercase letters, digits and hyphens.
+- A template is saved only if it renders with its sample values.
+
+---
+
+## Common mistakes
+
+| Wrong | Right |
+| --- | --- |
+| `try { await mailer.emails.send(...) } catch` to handle a refusal | Check `error` on the result. Refusals do not throw. |
+| Using an API key in browser code | Keys are for servers. The dashboard signs people in with Google instead. |
+| Passing both `template` and `html` | One or the other. |
+| Raw content without `subject` | `subject` is required for raw content. |
+| `variables` the template does not declare | Declare the variable in the dashboard first, or drop it. |
+| Treating `status: "sent"` as delivered | It means the relay accepted the message. |
+| `reply_to`, `template_id`, `data`, `react` fields | The fields are `replyTo`, `template`, `variables`. There is no `react` field. |
+| Reading `data.email.id` from `emails.get` | `data` is the row itself: `data.id`, `data.status`. |
+| Creating templates or keys through the SDK | Use the dashboard, or `mailer keys create <name>` on the server. |
