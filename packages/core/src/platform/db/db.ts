@@ -2,7 +2,14 @@ import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { drizzle } from "drizzle-orm/bun-sqlite";
-import type { RepositoryDeps } from "./repositories";
+import {
+  ApiKeysRepository,
+  EmailsRepository,
+  SessionsRepository,
+  TemplatesRepository,
+  UsersRepository,
+  type RepositoryDeps,
+} from "./repositories";
 import { schema } from "./schema.ts";
 
 /** The folder of `*.up.sql` migrations, overridable for a packaged deploy. */
@@ -70,9 +77,19 @@ export function openDatabase(path: string): RepositoryDeps {
  */
 export class Db {
   private readonly handles: RepositoryDeps;
+  readonly users: UsersRepository;
+  readonly sessions: SessionsRepository;
+  readonly templates: TemplatesRepository;
+  readonly apiKeys: ApiKeysRepository;
+  readonly emails: EmailsRepository;
 
   constructor(path: string) {
     this.handles = openDatabase(path);
+    this.users = new UsersRepository(this.handles);
+    this.sessions = new SessionsRepository(this.handles);
+    this.templates = new TemplatesRepository(this.handles);
+    this.apiKeys = new ApiKeysRepository(this.handles);
+    this.emails = new EmailsRepository(this.handles);
   }
 
   close(): void {

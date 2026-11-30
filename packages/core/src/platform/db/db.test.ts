@@ -125,3 +125,38 @@ describe("the send log's link to a key", () => {
     close();
   });
 });
+
+describe("the repositories on Db", () => {
+  test("one database is shared by all of them", () => {
+    const db = new Db(temporaryDatabasePath());
+    const user = db.users.upsert({ id: "u1", email: "Ana@Example.com", name: "Ana" });
+    db.sessions.put({ tokenHash: "h1", userId: user.id, checkedAt: 10, expiresAt: 20 });
+    const key = db.apiKeys.create({ name: "ci", prefix: "mlr_abcd", hash: "hash", by: user.email });
+    const template = db.templates.create({
+      input: { slug: "welcome", name: "Welcome", subject: "Hi", source: "export default () => null;", variables: [] },
+      by: user.email,
+    });
+    const email = db.emails.insert({
+      email: {
+        apiKeyId: key.id,
+        apiKeyName: key.name,
+        sentBy: null,
+        templateSlug: template.slug,
+        fromAddress: "noreply@example.com",
+        recipients: { to: ["ana@example.com"], cc: [], bcc: [] },
+        subject: "Hi",
+        status: "sent",
+        error: null,
+        messageId: "m1",
+      },
+    });
+
+    expect(db.sessions.get("h1")?.userId).toBe("u1");
+    expect(db.templates.getBySlug("welcome")?.id).toBe(template.id);
+
+    // The key's deletion reaches the log through the same connection.
+    expect(db.apiKeys.delete(key.id)).toBe(true);
+    expect(db.emails.get(email.id)).toMatchObject({ apiKeyId: null, apiKeyName: "ci" });
+    db.close();
+  });
+});
