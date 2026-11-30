@@ -17,10 +17,12 @@ import {
   type SendMessage,
   type Sender,
   type Template,
+  type TemplateVariable,
   type VariableValues,
 } from "../../types";
 import type { Renderer } from "../render";
 import type { OutgoingMessage, SendReceipt, Transport } from "../smtp";
+import { previewTemplate } from "../templates";
 
 /** The longest subject a send may have. */
 export const MAX_SUBJECT_LENGTH = 255;
@@ -160,10 +162,13 @@ export async function send({
   deps,
   message,
   sender,
+  testOf,
 }: {
   deps: SendDeps;
   message: SendMessage;
   sender: Sender;
+  /** The slug to log raw content under, when it is a test of that template. */
+  testOf?: string | null;
 }): Promise<Email> {
   assertContentShape(message);
 
@@ -200,7 +205,7 @@ export async function send({
 
   const log: EmailInput = {
     ...senderFields(sender),
-    templateSlug: template?.slug ?? null,
+    templateSlug: template?.slug ?? testOf ?? null,
     fromAddress: from,
     recipients,
     subject,
@@ -227,4 +232,62 @@ export async function send({
   return deps.db.emails.insert({
     email: { ...log, status: "sent", messageId: receipt.messageId, error: null },
   });
+}
+
+/** What the subject of a test send starts with, so nobody takes it for the real thing. */
+export const TEST_SUBJECT_PREFIX = "[TEST] ";
+
+/** A template as the editor holds it, saved or not. */
+export interface TemplateDraft {
+  source: string;
+  subject: string;
+  variables: TemplateVariable[];
+  fromAddress?: string | null;
+}
+
+/**
+ * Sends a template as it is in the editor to one address, saved or not. The
+ * draft is checked and rendered the way the preview is, and goes out with a
+ * subject that starts with `[TEST] `.
+ */
+export async function sendTest({
+  deps,
+  draft,
+  values,
+  to,
+  sender,
+  templateSlug,
+}: {
+  deps: SendDeps;
+  draft: TemplateDraft;
+  /** Defaults to the variables' samples. */
+  values?: VariableValues;
+  to: string;
+  sender: Sender;
+  /** The stored template the draft belongs to, for the log. */
+  templateSlug?: string | null;
+}): Promise<Email> {
+  const rendered = await previewTemplate({
+    renderer: deps.renderer,
+    source: draft.source,
+    subject: draft.subject,
+    variables: draft.variables,
+    ...(values === undefined ? {} : { values }),
+  });
+
+  const subject = rendered.subject.trim();
+  if (subject.length === 0) {
+    throw invalidContent({ message: "the subject must not be empty", field: "subject" });
+  }
+
+  const message: SendMessage = {
+    to,
+    // A subject at the limit loses its end to the prefix rather than the send.
+    subject: `${TEST_SUBJECT_PREFIX}${subject}`.slice(0, MAX_SUBJECT_LENGTH),
+    html: rendered.html,
+  };
+  if (rendered.text.trim() !== "") message.text = rendered.text;
+  if (draft.fromAddress) message.from = draft.fromAddress;
+
+  return send({ deps, message, sender, testOf: templateSlug ?? null });
 }

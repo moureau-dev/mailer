@@ -1,4 +1,11 @@
-import type { ApiKey, ErrorCode, TemplateVariable, VariableType, VariableValues } from "../../api.ts";
+import type {
+  ApiKey,
+  ErrorCode,
+  TemplateInput,
+  TemplateVariable,
+  VariableType,
+  VariableValues,
+} from "../../api.ts";
 import { parseSample, sampleText } from "./draft.ts";
 
 /** One variable in the test dialog: what it is, and what is typed for it. */
@@ -75,15 +82,43 @@ export function senderOptions(keys: Pick<ApiKey, "id" | "name" | "prefix">[]): {
   ];
 }
 
-/** What the test route is sent: the values, and the key when one is chosen. */
+/** What the test route is sent. */
+export interface TestBody {
+  source: string;
+  subject: string;
+  fromAddress: string | null;
+  variables: TemplateVariable[];
+  values: VariableValues;
+  apiKeyId?: string;
+  templateId?: string;
+}
+
+/**
+ * The body of a test send: the template as the editor holds it, the values, the
+ * key when one is chosen, and the stored template when there is one.
+ */
 export function testBody({
+  input,
   values,
   apiKeyId,
+  templateId,
 }: {
+  input: Pick<TemplateInput, "source" | "subject" | "fromAddress" | "variables">;
   values: VariableValues;
   apiKeyId: string;
-}): { variables: VariableValues; apiKeyId?: string } {
-  return apiKeyId === NO_KEY ? { variables: values } : { variables: values, apiKeyId };
+  /** The stored template being edited, or null for one that was never saved. */
+  templateId: string | null;
+}): TestBody {
+  const body: TestBody = {
+    source: input.source,
+    subject: input.subject,
+    fromAddress: input.fromAddress ?? null,
+    variables: input.variables,
+    values,
+  };
+  if (apiKeyId !== NO_KEY) body.apiKeyId = apiKeyId;
+  if (templateId !== null) body.templateId = templateId;
+  return body;
 }
 
 const VARIABLE_REFUSALS: Partial<Record<ErrorCode | "UNKNOWN", true>> = {

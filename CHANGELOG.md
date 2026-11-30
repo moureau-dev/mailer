@@ -15,9 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   template is stored only if it renders with its sample values.
 - **Template editor** — a source editor with a live preview that follows the
   typing, a desktop and a mobile width, and the rendered HTML, the plain text
-  and the React source one tab away, each with a copy button. A stored template
-  can be sent to the signed-in address as a test, with its sample values or
-  others typed for that send, as the signed-in person or as one of the API keys.
+  and the React source one tab away, each with a copy button. The preview draws
+  text that has no font of its own in sans-serif, as mail clients do. A template
+  can be sent to the signed-in address as a test before it is saved, as it is
+  in the editor, with its sample values or others typed for that send, as the
+  signed-in person or as one of the API keys. The subject of a test starts with
+  `[TEST] `.
 - **Render worker** — templates are compiled and rendered in a worker thread. A
   render that outlasts five seconds ends with its worker replaced, and a worker
   is recycled after 200 distinct sources.

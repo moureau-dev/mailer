@@ -33,7 +33,7 @@ const ROUTES = [
   "POST /api/keys/:id/rotate",
   "POST /api/render",
   "POST /api/templates/",
-  "POST /api/templates/:id/test",
+  "POST /api/templates/test",
   "POST /v1/emails/",
   "PUT /api/templates/:id",
 ];

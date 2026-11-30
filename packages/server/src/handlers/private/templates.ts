@@ -1,6 +1,6 @@
 import { Elysia, t } from "elysia";
 import { getKey } from "@mailer/core/mail/keys";
-import { send } from "@mailer/core/mail/send";
+import { sendTest } from "@mailer/core/mail/send";
 import {
   createTemplate,
   deleteTemplate,
@@ -8,7 +8,6 @@ import {
   listTemplates,
   updateTemplate,
 } from "@mailer/core/mail/templates";
-import { sampleValues } from "@mailer/core/rules/variables";
 import type { Sender, TemplateInput } from "@mailer/core/types";
 import type { SessionContext } from "../../middlewares";
 import type { ServerDeps } from "../../types.ts";
@@ -23,13 +22,19 @@ const templateInputSchema = t.Object({
   variables: t.Array(variableSchema),
 });
 
-const testSendSchema = t.Optional(
-  t.Object({
-    variables: t.Optional(t.Record(t.String(), t.Unknown())),
-    /** Sends as this key: logged under it, and counted toward its limit. */
-    apiKeyId: t.Optional(t.String()),
-  }),
-);
+/** A test send carries the template as the editor holds it, so it works before the first save. */
+const testSendSchema = t.Object({
+  source: t.String(),
+  subject: t.String(),
+  fromAddress: t.Optional(t.Union([t.String(), t.Null()])),
+  variables: t.Array(variableSchema),
+  /** The values to render with. Left out, the samples. */
+  values: t.Optional(t.Record(t.String(), t.Unknown())),
+  /** Sends as this key: logged under it, and counted toward its limit. */
+  apiKeyId: t.Optional(t.String()),
+  /** The stored template being edited, for the log. */
+  templateId: t.Optional(t.String()),
+});
 
 type TemplateBody = typeof templateInputSchema.static;
 
@@ -82,17 +87,18 @@ export function handlers({ deps, session }: { deps: ServerDeps; session: Session
       return { ok: true as const };
     })
     .post(
-      "/:id/test",
-      async ({ params: { id }, body, user }) => {
-        const template = getTemplate({ db: deps.db, id });
+      "/test",
+      async ({ body, user }) => {
+        const templateSlug =
+          body.templateId === undefined ? null : getTemplate({ db: deps.db, id: body.templateId }).slug;
         // The dashboard holds no key secrets. Sending as a key means what a
         // key's own send means once it is verified: its row and its limit.
         let sender: Sender = { kind: "user", email: user.email };
-        if (body?.apiKeyId !== undefined) {
+        if (body.apiKeyId !== undefined) {
           const key = getKey({ db: deps.db, id: body.apiKeyId });
           sender = { kind: "key", keyId: key.id, keyName: key.name, by: user.email };
         }
-        const email = await send({
+        const email = await sendTest({
           deps: {
             db: deps.db,
             renderer: deps.renderer,
@@ -100,12 +106,16 @@ export function handlers({ deps, session }: { deps: ServerDeps; session: Session
             from: deps.from,
             limiter: deps.limiter,
           },
-          message: {
-            to: user.email,
-            template: template.slug,
-            variables: body?.variables ?? sampleValues(template.variables),
+          draft: {
+            source: body.source,
+            subject: body.subject,
+            variables: toVariables(body.variables),
+            fromAddress: body.fromAddress ?? null,
           },
+          ...(body.values === undefined ? {} : { values: body.values }),
+          to: user.email,
           sender,
+          templateSlug,
         });
         return { email };
       },

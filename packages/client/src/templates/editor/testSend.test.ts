@@ -152,12 +152,42 @@ describe("senderOptions", () => {
 });
 
 describe("testBody", () => {
-  test("names the key only when one is chosen", () => {
-    expect(testBody({ values: { name: "Ada" }, apiKeyId: NO_KEY })).toEqual({ variables: { name: "Ada" } });
-    expect(testBody({ values: { name: "Ada" }, apiKeyId: "k1" })).toEqual({
-      variables: { name: "Ada" },
-      apiKeyId: "k1",
+  const input = {
+    slug: "welcome",
+    name: "Welcome",
+    source: "export default () => null;",
+    subject: "Hello {{name}}",
+    fromAddress: null,
+    variables: [VARIABLES[0]].filter((variable) => variable !== undefined),
+  };
+
+  test("carries the template as the editor holds it, and the values, and nothing about where it is stored", () => {
+    expect(testBody({ input, values: { name: "Ada" }, apiKeyId: NO_KEY, templateId: null })).toEqual({
+      source: "export default () => null;",
+      subject: "Hello {{name}}",
+      fromAddress: null,
+      variables: [{ name: "name", type: "string", required: true, sample: "Ada" }],
+      values: { name: "Ada" },
     });
+  });
+
+  test("names the key only when one is chosen, and the stored template only when there is one", () => {
+    const body = testBody({ input, values: {}, apiKeyId: "k1", templateId: "t1" });
+    expect(body.apiKeyId).toBe("k1");
+    expect(body.templateId).toBe("t1");
+
+    const plain = testBody({ input, values: {}, apiKeyId: NO_KEY, templateId: null });
+    expect("apiKeyId" in plain).toBe(false);
+    expect("templateId" in plain).toBe(false);
+  });
+
+  test("a From address goes along, and a missing one is null", () => {
+    expect(
+      testBody({ input: { ...input, fromAddress: "News <news@example.com>" }, values: {}, apiKeyId: NO_KEY, templateId: null })
+        .fromAddress,
+    ).toBe("News <news@example.com>");
+    const { fromAddress: _left, ...without } = input;
+    expect(testBody({ input: without, values: {}, apiKeyId: NO_KEY, templateId: null }).fromAddress).toBeNull();
   });
 });
 

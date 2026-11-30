@@ -17,6 +17,11 @@ template, hands the message to the relay, and writes the row in the send log.
 - `SendDeps` - what a send needs: the database, the renderer, the transport, the
   From settings and an optional rate limiter.
 - `MAX_SUBJECT_LENGTH` - the longest subject a send may have, 255 characters.
+- `sendTest` - sends a template as the editor holds it, saved or not, to one
+  address. It is checked and rendered the way the preview is, and its subject
+  starts with `TEST_SUBJECT_PREFIX`, `[TEST] `.
+- `TemplateDraft` - what a test send is made from: the source, the subject, the
+  variables and an optional From address.
 
 ## Example
 

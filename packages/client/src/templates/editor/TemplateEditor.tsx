@@ -287,6 +287,18 @@ function EditorForm({
     }
   }
 
+  /** Opens the test dialog, unless a field a send depends on is wrong. A name and a slug are not needed yet. */
+  function openTest(): void {
+    const blocking = draftProblems(draft).filter((problem) => problem.field !== "name" && problem.field !== "slug");
+    if (blocking.length > 0) {
+      setShowProblems(true);
+      setSaveError("Fix the marked fields, then send the test.");
+      return;
+    }
+    setSaveError(null);
+    setTesting(true);
+  }
+
   async function remove(): Promise<void> {
     if (!stored) return;
     setDeleting({ open: true, busy: true, error: null });
@@ -426,11 +438,9 @@ function EditorForm({
         title={draft.name.trim() || "Untitled template"}
         actions={
           <>
-            {stored && (
-              <Action tone="secondary" onClick={() => setTesting(true)} disabled={dirty}>
-                Send test
-              </Action>
-            )}
+            <Action tone="secondary" onClick={openTest}>
+              Send test
+            </Action>
             {stored && (
               <Action tone="danger" onClick={() => setDeleting({ open: true, busy: false, error: null })}>
                 Delete
@@ -446,7 +456,6 @@ function EditorForm({
           <p className="label-mono" aria-live="polite">
             {status}
           </p>
-          {stored && dirty && <p className="card-text">Save your changes before sending a test.</p>}
           {saveError !== null && <ErrorNote message={saveError} />}
         </div>
 
@@ -489,15 +498,14 @@ function EditorForm({
         onCancel={() => setDeleting({ open: false, busy: false, error: null })}
       />
 
-      {stored && (
-        <TestSendDialog
-          open={testing}
-          template={stored}
-          email={email}
-          onClose={() => setTesting(false)}
-          onNavigate={onNavigate}
-        />
-      )}
+      <TestSendDialog
+        open={testing}
+        input={draftToInput(draft)}
+        templateId={stored?.id ?? null}
+        email={email}
+        onClose={() => setTesting(false)}
+        onNavigate={onNavigate}
+      />
 
       <ImagePicker
         open={picking}

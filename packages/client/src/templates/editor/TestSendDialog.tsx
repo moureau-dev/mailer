@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type MouseEvent, type ReactElement } from "react";
 import { Dialog } from "radix-ui";
-import { ApiError, api, unwrap, type Template } from "../../api.ts";
+import { ApiError, api, unwrap, type TemplateInput } from "../../api.ts";
 import { Action, ErrorNote, Field, useLoad, useReturnFocus } from "../../components";
 import { placePath, type Place } from "../../shell";
 import {
@@ -22,18 +22,23 @@ type Sending =
   | { state: "failed"; message: string };
 
 /**
- * Sends the stored template to the signed-in person. It starts from the
- * template's sample values, and each can be changed for this one send.
+ * Sends the template as the editor holds it, saved or not, to the signed-in
+ * person. It starts from the sample values, and each can be changed for this
+ * one send.
  */
 export function TestSendDialog({
   open,
-  template,
+  input,
+  templateId,
   email,
   onClose,
   onNavigate,
 }: {
   open: boolean;
-  template: Template;
+  /** The template as it is in the editor right now. */
+  input: TemplateInput;
+  /** The stored template being edited, or null for one that was never saved. */
+  templateId: string | null;
   /** The signed-in person's address, where the test goes. */
   email: string;
   onClose: () => void;
@@ -57,11 +62,20 @@ export function TestSendDialog({
           <div className="flex flex-col gap-1">
             <Dialog.Title className="card-title">Send a test</Dialog.Title>
             <Dialog.Description className="card-text">
-              Sends {template.name} as it is saved to <span className="text-foreground">{email}</span>.
+              Sends {input.name || "this template"} as it is in the editor to{" "}
+              <span className="text-foreground">{email}</span>. The subject starts with [TEST].
             </Dialog.Description>
           </div>
           {/* Mounted with the dialog, so every opening starts from the samples again. */}
-          {open && <TestSendForm template={template} email={email} onClose={onClose} onNavigate={onNavigate} />}
+          {open && (
+            <TestSendForm
+              input={input}
+              templateId={templateId}
+              email={email}
+              onClose={onClose}
+              onNavigate={onNavigate}
+            />
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -69,17 +83,19 @@ export function TestSendDialog({
 }
 
 function TestSendForm({
-  template,
+  input,
+  templateId,
   email,
   onClose,
   onNavigate,
 }: {
-  template: Template;
+  input: TemplateInput;
+  templateId: string | null;
   email: string;
   onClose: () => void;
   onNavigate: (place: Place) => void;
 }): ReactElement {
-  const [fields, setFields] = useState<TestField[]>(() => testFields(template.variables));
+  const [fields, setFields] = useState<TestField[]>(() => testFields(input.variables));
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [sending, setSending] = useState<Sending>({ state: "idle" });
   const [apiKeyId, setApiKeyId] = useState(NO_KEY);
@@ -108,7 +124,7 @@ function TestSendForm({
     setSending({ state: "sending" });
     try {
       const { email: sent } = await unwrap(
-        api.templates({ id: template.id }).test.post(testBody({ values: checked.values, apiKeyId })),
+        api.templates.test.post(testBody({ input, values: checked.values, apiKeyId, templateId })),
       );
       setSending({ state: "sent", id: sent.id, to: sent.recipients.to[0] ?? email });
     } catch (failure) {

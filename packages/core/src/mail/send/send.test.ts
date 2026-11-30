@@ -15,7 +15,7 @@ import {
 } from "../../types";
 import type { Renderer } from "../render";
 import { MemoryTransport, type OutgoingMessage } from "../smtp";
-import { MAX_SUBJECT_LENGTH, send, type SendDeps } from "./send.ts";
+import { MAX_SUBJECT_LENGTH, send, sendTest, TEST_SUBJECT_PREFIX, type SendDeps, type TemplateDraft } from "./send.ts";
 
 const FROM = { domains: ["example.com"], defaultFrom: "Mailer <noreply@example.com>" };
 
@@ -530,6 +530,117 @@ describe("send", () => {
       expect(sentMessage().to).toEqual(recipients.to);
       expect(sentMessage().cc).toEqual(recipients.cc);
       expect(sentMessage().bcc).toEqual(recipients.bcc);
+    });
+  });
+
+  describe("sendTest", () => {
+    function draft(overrides: Partial<TemplateDraft> = {}): TemplateDraft {
+      return {
+        source: "export default () => null;",
+        subject: "Hello {{name}}",
+        variables: [nameVariable],
+        ...overrides,
+      };
+    }
+
+    test("sends an unsaved draft with its samples, and marks the subject as a test", async () => {
+      const email = await sendTest({ deps, draft: draft(), to: "ada@example.com", sender: user });
+
+      expect(db.templates.list()).toEqual([]);
+      expect(renderer.calls).toEqual([{ source: "export default () => null;", props: { name: "Ada" } }]);
+      expect(sentMessage()).toMatchObject({
+        to: ["ada@example.com"],
+        subject: "[TEST] Hello Ada",
+        html: '<p>{"name":"Ada"}</p>',
+        text: '{"name":"Ada"}',
+        from: "Mailer <noreply@example.com>",
+      });
+      expect(email).toMatchObject({ subject: "[TEST] Hello Ada", sentBy: "ada@example.com", templateSlug: null });
+    });
+
+    test("uses the values given instead of the samples", async () => {
+      await sendTest({ deps, draft: draft(), values: { name: "Grace" }, to: "ada@example.com", sender: user });
+      expect(sentMessage().subject).toBe("[TEST] Hello Grace");
+      expect(renderer.calls.at(-1)?.props).toEqual({ name: "Grace" });
+    });
+
+    test("logs the stored template the draft belongs to", async () => {
+      const email = await sendTest({
+        deps,
+        draft: draft(),
+        to: "ada@example.com",
+        sender: user,
+        templateSlug: "welcome",
+      });
+      expect(email.templateSlug).toBe("welcome");
+    });
+
+    test("sends from the draft's own From address, checked against the allowed domains", async () => {
+      await sendTest({
+        deps,
+        draft: draft({ fromAddress: "News <news@example.com>" }),
+        to: "ada@example.com",
+        sender: user,
+      });
+      expect(sentMessage().from).toBe("News <news@example.com>");
+
+      const error = await refusal(
+        sendTest({ deps, draft: draft({ fromAddress: "x@elsewhere.org" }), to: "ada@example.com", sender: user }),
+      );
+      expect(error.code).toBe("INVALID_FROM_DOMAIN");
+      expect(transport.sent).toHaveLength(1);
+    });
+
+    test("a draft that does not render is refused and nothing is sent or logged", async () => {
+      renderer.failure = new MailerError({ code: "RENDER_FAILED", message: "the template does not compile" });
+      const error = await refusal(sendTest({ deps, draft: draft(), to: "ada@example.com", sender: user }));
+
+      expect(error.code).toBe("RENDER_FAILED");
+      expect(transport.sent).toEqual([]);
+      expect(db.emails.list().total).toBe(0);
+    });
+
+    test("a value that does not fit its declaration, and a subject naming an undeclared variable, are refused", async () => {
+      const wrong = await refusal(
+        sendTest({ deps, draft: draft(), values: { name: 7 }, to: "ada@example.com", sender: user }),
+      );
+      expect(wrong.code).toBe("INVALID_VARIABLE");
+
+      const undeclared = await refusal(
+        sendTest({ deps, draft: draft({ subject: "Hello {{nobody}}" }), to: "ada@example.com", sender: user }),
+      );
+      expect(undeclared.code).toBe("UNDECLARED_PLACEHOLDER");
+      expect(transport.sent).toEqual([]);
+    });
+
+    test("an empty subject is refused", async () => {
+      const error = await refusal(
+        sendTest({ deps, draft: draft({ subject: "   " }), to: "ada@example.com", sender: user }),
+      );
+      expect(error.code).toBe("INVALID_CONTENT");
+      expect(error.details).toMatchObject({ field: "subject" });
+    });
+
+    test("a subject at the limit keeps the prefix and loses its end", async () => {
+      const long = "x".repeat(MAX_SUBJECT_LENGTH);
+      await sendTest({ deps, draft: draft({ subject: long }), to: "ada@example.com", sender: user });
+
+      const subject = sentMessage().subject;
+      expect(subject).toHaveLength(MAX_SUBJECT_LENGTH);
+      expect(subject.startsWith(TEST_SUBJECT_PREFIX)).toBe(true);
+    });
+
+    test("sent as a key, it is logged under the key and the person and counts toward the key's limit", async () => {
+      const key = createKey("shared");
+      const limited: SendDeps = { ...deps, limiter: new RateLimiter({ limit: 1, now: () => 0 }) };
+      const sender: Sender = { kind: "key", keyId: key.id, keyName: key.name, by: "ada@example.com" };
+
+      const email = await sendTest({ deps: limited, draft: draft(), to: "ada@example.com", sender });
+      expect(email).toMatchObject({ apiKeyId: key.id, apiKeyName: "shared", sentBy: "ada@example.com" });
+
+      const error = await refusal(sendTest({ deps: limited, draft: draft(), to: "ada@example.com", sender }));
+      expect(error.code).toBe("RATE_LIMITED");
+      expect(transport.sent).toHaveLength(1);
     });
   });
 });

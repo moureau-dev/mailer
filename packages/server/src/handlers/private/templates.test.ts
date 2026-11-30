@@ -73,7 +73,7 @@ describe("template routes", () => {
       { method: "GET", path: "/api/templates/welcome" },
       { method: "PUT", path: "/api/templates/welcome", body: templateInput() },
       { method: "DELETE", path: "/api/templates/welcome" },
-      { method: "POST", path: "/api/templates/welcome/test", body: {} },
+      { method: "POST", path: "/api/templates/test", body: {} },
     ];
 
     for (const route of routes) {
@@ -292,72 +292,117 @@ describe("template routes", () => {
 });
 
 describe("template test sends", () => {
-  test("sends to the caller with the sample values and logs who sent it", async () => {
+  /** What the editor posts: the template as it holds it. */
+  function draft(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return { source: "export default () => null;", subject: "Hello {{name}}", variables, ...overrides };
+  }
+
+  function sendTest({ app, body }: { app: App; body: Record<string, unknown> }) {
+    return call(app, { method: "POST", path: "/api/templates/test", bearer: SESSIONS.ana, body });
+  }
+
+  test("needs a session and an invitation", async () => {
+    const { deps, app } = setup();
+    const anonymous = await call(app, { method: "POST", path: "/api/templates/test", body: draft() });
+    expect(anonymous.status).toBe(401);
+    const uninvited = await call(app, {
+      method: "POST",
+      path: "/api/templates/test",
+      bearer: SESSIONS.bob,
+      body: draft(),
+    });
+    expect(uninvited.status).toBe(403);
+    expect(deps.transport.sent).toEqual([]);
+  });
+
+  test("sends a template that was never saved to the caller, with its samples and a marked subject", async () => {
+    const { deps, app } = setup();
+
+    const response = await sendTest({ app, body: draft() });
+
+    expect(response.status).toBe(200);
+    const { email } = await bodyOf<EmailResponse>(response);
+    expect(email).toMatchObject({ sentBy: ANA.email, templateSlug: null, subject: "[TEST] Hello Ada" });
+
+    expect(deps.db.templates.list()).toEqual([]);
+    expect(deps.transport.sent).toHaveLength(1);
+    expect(deps.transport.sent[0]?.to).toEqual([ANA.email]);
+    expect(deps.transport.sent[0]?.subject).toBe("[TEST] Hello Ada");
+    expect(deps.renderer.calls.at(-1)).toEqual({ source: "export default () => null;", props: { name: "Ada" } });
+  });
+
+  test("sends what the editor holds, not what is stored, and logs the stored template's slug", async () => {
     const { deps, app } = setup();
     const created = await createTemplate(app);
 
-    const response = await call(app, {
-      method: "POST",
-      path: `/api/templates/${created.id}/test`,
-      bearer: SESSIONS.ana,
+    const response = await sendTest({
+      app,
+      body: draft({ templateId: created.id, source: "export default () => 'edited';", subject: "Edited {{name}}" }),
     });
 
     expect(response.status).toBe(200);
     const { email } = await bodyOf<EmailResponse>(response);
-    expect(email.sentBy).toBe(ANA.email);
     expect(email.templateSlug).toBe("welcome");
-
-    expect(deps.transport.sent).toHaveLength(1);
-    expect(deps.transport.sent[0]?.to).toEqual([ANA.email]);
-    expect(deps.transport.sent[0]?.subject).toBe("Hello Ada");
-
-    const render = deps.renderer.calls.at(-1);
-    expect(render?.props).toEqual({ name: "Ada" });
+    expect(deps.transport.sent[0]?.subject).toBe("[TEST] Edited Ada");
+    expect(deps.renderer.calls.at(-1)?.source).toBe("export default () => 'edited';");
+    // The stored template is as it was.
+    expect(deps.db.templates.get(created.id)?.subject).toBe("Hello {{name}}");
   });
 
   test("sends the values the body gives", async () => {
     const { deps, app } = setup();
-    const created = await createTemplate(app);
 
-    const response = await call(app, {
-      method: "POST",
-      path: `/api/templates/${created.id}/test`,
-      bearer: SESSIONS.ana,
-      body: { variables: { name: "Grace" } },
-    });
+    const response = await sendTest({ app, body: draft({ values: { name: "Grace" } }) });
 
     expect(response.status).toBe(200);
-    expect(deps.transport.sent[0]?.subject).toBe("Hello Grace");
-
-    const render = deps.renderer.calls.at(-1);
-    expect(render?.props).toEqual({ name: "Grace" });
+    expect(deps.transport.sent[0]?.subject).toBe("[TEST] Hello Grace");
+    expect(deps.renderer.calls.at(-1)?.props).toEqual({ name: "Grace" });
   });
 
   test("a missing required variable is 422 and sends nothing", async () => {
     const { deps, app } = setup();
-    const created = await createTemplate(app);
 
-    const response = await call(app, {
-      method: "POST",
-      path: `/api/templates/${created.id}/test`,
-      bearer: SESSIONS.ana,
-      body: { variables: {} },
-    });
+    const response = await sendTest({ app, body: draft({ values: {} }) });
 
     expect(response.status).toBe(422);
-    expect((await bodyOf<ErrorResponse>(response)).code).toBe("MISSING_VARIABLE");
+    expect(await bodyOf<ErrorResponse>(response)).toMatchObject({
+      code: "MISSING_VARIABLE",
+      details: { variable: "name" },
+    });
     expect(deps.transport.sent).toEqual([]);
   });
 
-  test("a test send of an unknown template is 404", async () => {
+  test("a source that does not render is 422 and sends nothing", async () => {
     const { deps, app } = setup();
 
-    const response = await call(app, {
-      method: "POST",
-      path: "/api/templates/missing/test",
-      bearer: SESSIONS.ana,
-      body: {},
-    });
+    const response = await sendTest({ app, body: draft({ source: "BROKEN" }) });
+
+    expect(response.status).toBe(422);
+    expect((await bodyOf<ErrorResponse>(response)).code).toBe("RENDER_FAILED");
+    expect(deps.transport.sent).toEqual([]);
+  });
+
+  test("a From outside the configured domains is 422", async () => {
+    const { deps, app } = setup();
+
+    const response = await sendTest({ app, body: draft({ fromAddress: "x@elsewhere.org" }) });
+
+    expect(response.status).toBe(422);
+    expect((await bodyOf<ErrorResponse>(response)).code).toBe("INVALID_FROM_DOMAIN");
+    expect(deps.transport.sent).toEqual([]);
+  });
+
+  test("a body without a source is 400", async () => {
+    const { app } = setup();
+    const response = await sendTest({ app, body: { subject: "Hello", variables: [] } });
+    expect(response.status).toBe(400);
+    expect((await bodyOf<ErrorResponse>(response)).code).toBe("VALIDATION");
+  });
+
+  test("a test send naming an unknown template is 404", async () => {
+    const { deps, app } = setup();
+
+    const response = await sendTest({ app, body: draft({ templateId: "missing" }) });
 
     expect(response.status).toBe(404);
     expect((await bodyOf<ErrorResponse>(response)).code).toBe("TEMPLATE_NOT_FOUND");
@@ -366,15 +411,9 @@ describe("template test sends", () => {
 
   test("a test send as an API key is logged under the key and the caller", async () => {
     const { deps, app } = setup();
-    const created = await createTemplate(app);
     const { key } = createKey({ db: deps.db, name: "billing", by: ANA.email });
 
-    const response = await call(app, {
-      method: "POST",
-      path: `/api/templates/${created.id}/test`,
-      bearer: SESSIONS.ana,
-      body: { apiKeyId: key.id },
-    });
+    const response = await sendTest({ app, body: draft({ apiKeyId: key.id }) });
 
     expect(response.status).toBe(200);
     const { email } = await bodyOf<EmailResponse>(response);
@@ -386,31 +425,24 @@ describe("template test sends", () => {
 
   test("a test send as a key counts toward that key's limit, and one without a key never does", async () => {
     const { deps, app } = setup();
-    const created = await createTemplate(app);
     const { key } = createKey({ db: deps.db, name: "billing", by: ANA.email });
-    const sendAs = (body: Record<string, unknown>) =>
-      call(app, { method: "POST", path: `/api/templates/${created.id}/test`, bearer: SESSIONS.ana, body });
 
     // The test server allows three sends a minute.
-    for (let attempt = 0; attempt < 3; attempt += 1) expect((await sendAs({ apiKeyId: key.id })).status).toBe(200);
-    const limited = await sendAs({ apiKeyId: key.id });
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      expect((await sendTest({ app, body: draft({ apiKeyId: key.id }) })).status).toBe(200);
+    }
+    const limited = await sendTest({ app, body: draft({ apiKeyId: key.id }) });
     expect(limited.status).toBe(429);
     expect((await bodyOf<ErrorResponse>(limited)).code).toBe("RATE_LIMITED");
 
-    expect((await sendAs({})).status).toBe(200);
+    expect((await sendTest({ app, body: draft() })).status).toBe(200);
     expect(deps.transport.sent).toHaveLength(4);
   });
 
   test("a test send as an unknown key is 404 and sends nothing", async () => {
     const { deps, app } = setup();
-    const created = await createTemplate(app);
 
-    const response = await call(app, {
-      method: "POST",
-      path: `/api/templates/${created.id}/test`,
-      bearer: SESSIONS.ana,
-      body: { apiKeyId: "missing" },
-    });
+    const response = await sendTest({ app, body: draft({ apiKeyId: "missing" }) });
 
     expect(response.status).toBe(404);
     expect((await bodyOf<ErrorResponse>(response)).code).toBe("KEY_NOT_FOUND");
