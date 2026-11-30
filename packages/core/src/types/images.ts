@@ -57,3 +57,6 @@ export interface ImageUsage {
   slug: string;
   name: string;
 }
+
+/** An image as the gallery lists it, with how many templates point at it. */
+export type ListedImage = GalleryImage & { usageCount: number };

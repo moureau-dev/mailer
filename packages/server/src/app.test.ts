@@ -5,12 +5,15 @@ import { ANA, call, SESSIONS, testDeps } from "./testing.ts";
 
 /** Every route the server answers, and nothing else. Adding or removing one is a change to this list. */
 const ROUTES = [
+  "DELETE /api/images/:id",
   "DELETE /api/keys/:id",
   "DELETE /api/templates/:id",
   "GET /",
   "GET /api/auth/config",
   "GET /api/emails/",
   "GET /api/emails/:id",
+  "GET /api/images/",
+  "GET /api/images/:id",
   "GET /api/keys/",
   "GET /api/me",
   "GET /api/templates/",
@@ -22,7 +25,10 @@ const ROUTES = [
   "GET /llms.txt",
   "GET /not-invited",
   "GET /v1/emails/:id",
+  "PATCH /api/images/:id",
   "POST /api/auth/logout",
+  "POST /api/images/",
+  "POST /api/images/:id/confirm",
   "POST /api/keys/",
   "POST /api/keys/:id/rotate",
   "POST /api/render",
@@ -72,7 +78,7 @@ describe("the app's wiring", () => {
   test("every dashboard route refuses a caller with no session, and one who is not invited", async () => {
     const app = createApp(testDeps());
     const guarded = mounted().filter(({ method, path }) => path.startsWith("/api/") && !OPEN[`${method} ${path}`]);
-    expect(guarded.length).toBe(14);
+    expect(guarded.length).toBe(20);
     for (const { method, path } of guarded) {
       const anonymous = await call(app, { method, path: address(path) });
       expect(`${method} ${path} ${anonymous.status}`).toBe(`${method} ${path} 401`);

@@ -3,6 +3,7 @@ import type { Renderer } from "@mailer/core/mail/render";
 import { MemoryTransport } from "@mailer/core/mail/smtp";
 import { Auth, type VerifySession } from "@mailer/core/platform/auth";
 import { temporaryDb } from "@mailer/core/platform/db";
+import { MemoryStorage } from "@mailer/core/platform/storage";
 import { RateLimiter } from "@mailer/core/rules/limits";
 import type { Rendered, VariableValues } from "@mailer/core/types";
 import { MailerError } from "@mailer/core/types";
@@ -49,6 +50,7 @@ export class FakeRenderer implements Renderer {
 /** What a server test is built from, with the fakes exposed for assertions. */
 export interface TestDeps extends ServerDeps {
   transport: MemoryTransport;
+  storage: MemoryStorage;
   renderer: FakeRenderer;
   /** The limiter's clock, in milliseconds. Move it by hand. */
   clock: { now: number };
@@ -57,7 +59,7 @@ export interface TestDeps extends ServerDeps {
 /**
  * Everything a handler needs, with nothing real behind it but the database: a
  * fresh SQLite file, the fake verifier with only Ana on the allowlist, an
- * in-memory transport, a fake renderer and a limit of three sends a minute.
+ * in-memory transport and storage, a fake renderer and a limit of three sends a minute.
  */
 export function testDeps(overrides: Partial<ServerDeps> = {}): TestDeps {
   const db = temporaryDb();
@@ -67,6 +69,7 @@ export function testDeps(overrides: Partial<ServerDeps> = {}): TestDeps {
     auth: new Auth({ db, verify: fakeVerifier, allowedEmails: [ANA.email] }),
     renderer: new FakeRenderer(),
     transport: new MemoryTransport(),
+    storage: new MemoryStorage(),
     limiter: new RateLimiter({ limit: 3, now: () => clock.now }),
     basebox: { publicKey: "bb_anon_test", baseUrl: null },
     from: { domains: ["example.com"], defaultFrom: "Mailer <noreply@example.com>" },

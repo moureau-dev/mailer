@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/bun-sqlite";
 import {
   ApiKeysRepository,
   EmailsRepository,
+  ImagesRepository,
   SessionsRepository,
   TemplatesRepository,
   UsersRepository,
@@ -82,6 +83,7 @@ export class Db {
   readonly templates: TemplatesRepository;
   readonly apiKeys: ApiKeysRepository;
   readonly emails: EmailsRepository;
+  readonly images: ImagesRepository;
 
   constructor(path: string) {
     this.handles = openDatabase(path);
@@ -90,6 +92,7 @@ export class Db {
     this.templates = new TemplatesRepository(this.handles);
     this.apiKeys = new ApiKeysRepository(this.handles);
     this.emails = new EmailsRepository(this.handles);
+    this.images = new ImagesRepository(this.handles);
   }
 
   close(): void {

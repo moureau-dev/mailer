@@ -1,10 +1,12 @@
 import { join } from "node:path";
 import { prune } from "@mailer/core/mail/history";
+import { prunePendingUploads } from "@mailer/core/mail/images";
 import { createRenderer } from "@mailer/core/mail/render";
 import { createTransport } from "@mailer/core/mail/smtp";
 import { Auth, baseboxVerifier, type VerifySession } from "@mailer/core/platform/auth";
 import { ConfigError } from "@mailer/core/platform/config";
 import { Db } from "@mailer/core/platform/db";
+import { baseboxStorage } from "@mailer/core/platform/storage";
 import { assertFromAllowed } from "@mailer/core/rules/addresses";
 import { RateLimiter } from "@mailer/core/rules/limits";
 import type { Config } from "@mailer/core/types";
@@ -64,6 +66,7 @@ export function buildDeps({ config }: { config: Config }): ServerDeps {
     auth: new Auth({ db, verify, allowedEmails: config.allowedEmails }),
     renderer: createRenderer(),
     transport: createTransport(smtp),
+    storage: baseboxStorage({ publicKey: basebox.publicKey, baseUrl: basebox.baseUrl }),
     limiter: new RateLimiter({ limit: config.rateLimitPerMinute }),
     basebox,
     from,
@@ -80,13 +83,14 @@ export interface RunningServer {
 }
 
 /**
- * Starts the HTTP server. The send log and the session cache are cleaned up now
- * and once a day.
+ * Starts the HTTP server. The send log, the session cache and the uploads that
+ * were never finished are cleaned up now and once a day.
  */
 export function startServer({ config, deps = buildDeps({ config }) }: { config: Config; deps?: ServerDeps }): RunningServer {
   const clean = () => {
     try {
       prune({ db: deps.db, retentionDays: config.logRetentionDays });
+      prunePendingUploads({ db: deps.db });
     } catch (error) {
       console.error("the daily clean-up failed", error);
     }
