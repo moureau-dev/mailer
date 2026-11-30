@@ -33,16 +33,28 @@ export function copyText({
   return value === "" ? null : value;
 }
 
-/** The document shown in the frame: the rendered HTML with a `<base target="_blank">` so a link never navigates the frame itself. */
+const BASE_TAG = '<base target="_blank">';
+
+/**
+ * Text an email gives no font is drawn in a browser's serif, which no common
+ * mail client does. This gives the frame their sans-serif instead. It has no
+ * specificity, so anything the email says about fonts wins.
+ */
+const DEFAULT_FONT = "<style>:where(body){font-family:Arial,Helvetica,sans-serif}</style>";
+
+/**
+ * The document shown in the frame: the rendered HTML with a `<base
+ * target="_blank">`, so a link never navigates the frame itself, and with the
+ * default font of a mail client.
+ */
 export function frameDocument(html: string): string {
-  const base = '<base target="_blank">';
-  if (/<base\b/i.test(html)) return html;
+  const added = (/<base\b/i.test(html) ? "" : BASE_TAG) + DEFAULT_FONT;
 
   const head = /<head\b[^>]*>/i.exec(html);
-  if (!head) return base + html;
+  if (!head) return added + html;
 
   const end = head.index + head[0].length;
-  return html.slice(0, end) + base + html.slice(end);
+  return html.slice(0, end) + added + html.slice(end);
 }
 
 /**

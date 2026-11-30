@@ -86,30 +86,34 @@ describe("copyText", () => {
 });
 
 describe("frameDocument", () => {
-  test("puts the base tag right after a plain head", () => {
+  const FONT = "<style>:where(body){font-family:Arial,Helvetica,sans-serif}</style>";
+
+  test("puts the base tag and the default font right after a plain head", () => {
     expect(frameDocument("<html><head><title>x</title></head><body></body></html>")).toBe(
-      '<html><head><base target="_blank"><title>x</title></head><body></body></html>',
+      `<html><head><base target="_blank">${FONT}<title>x</title></head><body></body></html>`,
     );
   });
 
-  test("puts the base tag after a head with attributes in any letter case", () => {
+  test("puts them after a head with attributes in any letter case", () => {
     expect(frameDocument('<!doctype html><HTML><HEAD lang="en"><meta charset="utf-8"></HEAD><BODY></BODY></HTML>')).toBe(
-      '<!doctype html><HTML><HEAD lang="en"><base target="_blank"><meta charset="utf-8"></HEAD><BODY></BODY></HTML>',
+      `<!doctype html><HTML><HEAD lang="en"><base target="_blank">${FONT}<meta charset="utf-8"></HEAD><BODY></BODY></HTML>`,
     );
   });
 
-  test("puts the base tag at the start when there is no head", () => {
-    expect(frameDocument("<p>Hello</p>")).toBe('<base target="_blank"><p>Hello</p>');
+  test("puts them at the start when there is no head", () => {
+    expect(frameDocument("<p>Hello</p>")).toBe(`<base target="_blank">${FONT}<p>Hello</p>`);
   });
 
-  test("leaves a document that already has a base tag unchanged", () => {
-    const document = '<html><head><base href="x"></head><body></body></html>';
-    expect(frameDocument(document)).toBe(document);
-  });
-
-  test("adds the base tag exactly once", () => {
-    const result = frameDocument("<html><head></head><body></body></html>");
+  test("a document that already has a base tag keeps it and gets no second one", () => {
+    const result = frameDocument('<html><head><base href="x"></head><body></body></html>');
+    expect(result).toBe(`<html><head>${FONT}<base href="x"></head><body></body></html>`);
     expect(result.match(/<base\b/gi)).toHaveLength(1);
+  });
+
+  test("the default font comes before the email's own styles and has no specificity, so theirs win", () => {
+    const result = frameDocument("<html><head><style>body{font-family:Georgia}</style></head><body></body></html>");
+    expect(result.indexOf(FONT)).toBeLessThan(result.indexOf("body{font-family:Georgia}"));
+    expect(FONT).toContain(":where(body)");
   });
 });
 
