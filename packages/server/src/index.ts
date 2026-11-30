@@ -1,4 +1,5 @@
 import { ConfigError, loadConfig } from "@mailer/core/platform/config";
+import { runCommand } from "./cli";
 import { startServer } from "./server.ts";
 
 /** Starts the server and resolves with an exit code once it is told to stop. */
@@ -18,13 +19,16 @@ async function serve(): Promise<number> {
   return promise;
 }
 
-/** The command line: `bun run packages/server/src/index.ts <command>`. */
+/**
+ * The command line: `bun run packages/server/src/index.ts <command>`. With no
+ * command it serves. Everything but `serve` is a thin call into core and runs
+ * without the server.
+ */
 async function main(): Promise<number> {
-  const [command = "serve"] = Bun.argv.slice(2);
+  const argv = Bun.argv.slice(2);
+  if (argv.length > 0 && argv[0] !== "serve") return runCommand({ argv });
   try {
-    if (command === "serve") return await serve();
-    console.error("usage: mailer <serve>");
-    return 2;
+    return await serve();
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
     console.error(`error: ${error.message}`);
