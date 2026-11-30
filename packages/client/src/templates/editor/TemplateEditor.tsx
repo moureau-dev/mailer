@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { ArrowLeftIcon, CircleAlertIcon } from "lucide-react";
-import { ApiError, api, unwrap, type Template } from "../../api.ts";
+import { ArrowLeftIcon, CircleAlertIcon, ImagePlusIcon } from "lucide-react";
+import { ApiError, api, unwrap, type ListedImage, type Template } from "../../api.ts";
 import {
   Action,
   ActionLink,
@@ -13,6 +13,7 @@ import {
   useLoad,
   useMediaQuery,
 } from "../../components";
+import { ImagePicker, imageTag } from "../../images";
 import { setLeaveGuard } from "../../shell/guard.ts";
 import { placePath, type Place } from "../../shell";
 import {
@@ -31,7 +32,7 @@ import { Preview } from "./Preview.tsx";
 import { debounced } from "./preview.ts";
 import { problemsByField, refusedField } from "./save.ts";
 import { Snippet } from "./Snippet.tsx";
-import { SourceEditor } from "./SourceEditor.tsx";
+import { SourceEditor, type SourceEditorHandle } from "./SourceEditor.tsx";
 import { VariablesEditor } from "./VariablesEditor.tsx";
 
 type Navigate = (place: Place, options?: { replace?: boolean }) => void;
@@ -170,6 +171,10 @@ function EditorForm({ stored: initial, onNavigate }: { stored: Template | null; 
     loading: true,
   });
   const [view, setView] = useState<"edit" | "preview">("edit");
+  const [picking, setPicking] = useState(false);
+  const sourceEditor = useRef<SourceEditorHandle>(null);
+  /** The image chosen in the picker, inserted once the picker has closed and let go of the focus. */
+  const picked = useRef<ListedImage | null>(null);
   const wide = useMediaQuery("(min-width: 1024px)");
 
   const dirty = !sameDraft({ a: draft, b: saved });
@@ -369,9 +374,16 @@ function EditorForm({ stored: initial, onNavigate }: { stored: Template | null; 
       </Field>
 
       <div className="flex flex-col gap-1.5">
-        <p className="label-mono">Source</p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="label-mono">Source</p>
+          <Action tone="secondary" size="inline" onClick={() => setPicking(true)}>
+            <ImagePlusIcon className="size-4" aria-hidden />
+            Insert image
+          </Action>
+        </div>
         <div className="h-[520px]">
           <SourceEditor
+            ref={sourceEditor}
             label="Template source"
             value={draft.source}
             invalid={problems.source !== undefined}
@@ -482,6 +494,22 @@ function EditorForm({ stored: initial, onNavigate }: { stored: Template | null; 
         error={deleting.error ?? undefined}
         onConfirm={() => void remove()}
         onCancel={() => setDeleting({ open: false, busy: false, error: null })}
+      />
+
+      <ImagePicker
+        open={picking}
+        onClose={() => setPicking(false)}
+        onPick={(image) => {
+          picked.current = image;
+          setPicking(false);
+        }}
+        onClosed={() => {
+          const image = picked.current;
+          picked.current = null;
+          if (!image) return false;
+          sourceEditor.current?.insert({ text: imageTag(image), component: "Img" });
+          return true;
+        }}
       />
     </div>
   );

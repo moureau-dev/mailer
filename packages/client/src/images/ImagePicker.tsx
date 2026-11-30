@@ -7,17 +7,25 @@ import { GallerySearch } from "./GallerySearch.tsx";
 import { UploadControl } from "./UploadControl.tsx";
 import { UploadNotes } from "./UploadNotes.tsx";
 import { useGallery } from "./useGallery.ts";
+import { useReturnFocus } from "./useReturnFocus.ts";
 
 /** The dialog the template editor opens to choose an image. */
 export function ImagePicker({
   open,
   onClose,
   onPick,
+  onClosed,
 }: {
   open: boolean;
   onClose: () => void;
   onPick: (image: ListedImage) => void;
+  /**
+   * Called once the dialog is gone. Answering true says the caller put the
+   * focus somewhere itself; otherwise it goes back to where it was.
+   */
+  onClosed?: () => boolean;
 }): ReactElement {
+  const focus = useReturnFocus();
   return (
     <Dialog.Root
       open={open}
@@ -27,7 +35,14 @@ export function ImagePicker({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2.5rem)] w-[calc(100vw-2.5rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-border bg-surface-1 p-5">
+        <Dialog.Content
+          onOpenAutoFocus={focus.remember}
+          onCloseAutoFocus={(event) => {
+            if (onClosed?.() === true) event.preventDefault();
+            else focus.restore(event);
+          }}
+          className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2.5rem)] w-[calc(100vw-2.5rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-border bg-surface-1 p-5"
+        >
           <div className="flex items-start justify-between gap-3">
             <div>
               <Dialog.Title className="card-title">Choose an image</Dialog.Title>

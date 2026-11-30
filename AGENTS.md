@@ -55,10 +55,12 @@ packages/          bun workspaces
         config/    the environment, parsed once
         db/        the SQLite file, migrations, the Drizzle schema, repositories
         auth/      Basebox sessions, their cache, and the allowlist
+        storage/   the gallery's files on Basebox's CDN
       rules/       decisions with no IO
         addresses/ parsing, the From domain check, the recipient cap
         variables/ declared variables, value checks, subject interpolation
         limits/    the rate limit window
+        images/    which files the gallery takes, filenames, alt text
       mail/        templates, keys and sending
         keys/      generate, hash, create, rotate, delete, verify
         templates/ create, update, delete, find
@@ -66,6 +68,7 @@ packages/          bun workspaces
         smtp/      the nodemailer transport
         send/      the send pipeline
         history/   the send log and its pruning
+        images/    the gallery: upload, list, alt text, delete
   server/          the HTTP server and the command line
     src/
       handlers/    public/, private/ and v1/, one module per area

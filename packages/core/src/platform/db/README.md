@@ -18,6 +18,7 @@ the only code that queries its table; everything else goes through
   - `templates/` - email templates, by id and by slug
   - `apiKeys/` - API keys as stored: a name, a prefix and a hash
   - `emails/` - the send log
+  - `images/` - the image gallery
 - `testing.ts` gives tests a fresh database: `temporaryDb()` for a whole `Db`,
   `openTemporaryDatabase()` for the handles one repository is built from.
 

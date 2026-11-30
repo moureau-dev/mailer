@@ -25,12 +25,15 @@ src/
 
 | Method and path | Who may call it | What it does |
 | --- | --- | --- |
+| `DELETE /api/images/:id` | Signed in and invited | Removes an image from the gallery and asks storage to delete its file. |
 | `DELETE /api/keys/:id` | Signed in and invited | Deletes a key. |
 | `DELETE /api/templates/:id` | Signed in and invited | Deletes a template. |
 | `GET /` | Nobody | The landing page. |
 | `GET /api/auth/config` | Nobody | The Basebox public key and base URL the browser signs in with. |
 | `GET /api/emails/` | Signed in and invited | One page of the send log, filtered by page, page size, status, template and key. |
 | `GET /api/emails/:id` | Signed in and invited | One row of the send log. |
+| `GET /api/images/` | Signed in and invited | One page of the gallery, with a search, each image with the number of templates that use it. |
+| `GET /api/images/:id` | Signed in and invited | One image and the templates that use it. |
 | `GET /api/keys/` | Signed in and invited | Every key, without a secret. |
 | `GET /api/me` | Signed in and invited | The signed-in person's id, email and name. |
 | `GET /api/templates/` | Signed in and invited | Every template. |
@@ -42,7 +45,10 @@ src/
 | `GET /llms.txt` | Nobody | The AI reference guide. |
 | `GET /not-invited` | Nobody | The landing's not-invited page. |
 | `GET /v1/emails/:id` | API key | One email the key sent. |
+| `PATCH /api/images/:id` | Signed in and invited | Sets an image's alt text. |
 | `POST /api/auth/logout` | Nobody | Forgets the server's cached copy of the session. |
+| `POST /api/images/` | Signed in and invited | Starts an upload: checks the file's type and size, and answers with the address the browser sends the bytes to. |
+| `POST /api/images/:id/confirm` | Signed in and invited | Finishes an upload once the file is in storage. |
 | `POST /api/keys/` | Signed in and invited | Creates a key and returns its secret once. |
 | `POST /api/keys/:id/rotate` | Signed in and invited | Rotates a key and returns the new secret once. |
 | `POST /api/render` | Signed in and invited | Renders an unsaved template source with its subject and values. |
@@ -90,9 +96,9 @@ A missing file under `/assets`, `/app/assets` or `/app/fonts` is a 404. A path s
 
 ## Startup
 
-`buildDeps` builds the database, sign-in, the render worker, the relay transport and the rate limiter. It refuses a configuration with no `basebox`, `from` or `smtp` section, a `MAILER_DEFAULT_FROM` that is not on a `MAILER_FROM_DOMAINS` domain, and a `BB_ANON_KEY` the Basebox SDK cannot decode; each refusal is a `ConfigError` that names the variable.
+`buildDeps` builds the database, sign-in, the render worker, the relay transport, the gallery's storage and the rate limiter. It refuses a configuration with no `basebox`, `from` or `smtp` section, a `MAILER_DEFAULT_FROM` that is not on a `MAILER_FROM_DOMAINS` domain, and a `BB_ANON_KEY` the Basebox SDK cannot decode; each refusal is a `ConfigError` that names the variable.
 
-`startServer` prunes the send log and the session cache at once and then once a day, creates the app, and starts `Bun.serve`. `stop` clears the timer, stops the server, and closes the render worker, the relay connection and the database. The entry answers `SIGINT` and `SIGTERM` with that stop.
+`startServer` prunes the send log, the session cache and the uploads that were never finished at once and then once a day, creates the app, and starts `Bun.serve`. `stop` clears the timer, stops the server, and closes the render worker, the relay connection and the database. The entry answers `SIGINT` and `SIGTERM` with that stop.
 
 ## The command line
 

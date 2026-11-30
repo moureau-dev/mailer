@@ -11,10 +11,10 @@ gets templates, keys and sending without starting a server.
 
 | Group | Knows about | Modules |
 | --- | --- | --- |
-| `types/` | the shapes everything shares | `config`, `emails`, `errors`, `keys`, `templates`, `users`, `variables` |
-| `platform/` | infrastructure with no knowledge of email | `auth`, `config`, `db` |
-| `rules/` | decisions with no IO | `addresses`, `limits`, `variables` |
-| `mail/` | templates, keys and sending | `history`, `keys`, `render`, `send`, `smtp`, `templates` |
+| `types/` | the shapes everything shares | `config`, `emails`, `errors`, `images`, `keys`, `templates`, `users`, `variables` |
+| `platform/` | infrastructure with no knowledge of email | `auth`, `config`, `db`, `storage` |
+| `rules/` | decisions with no IO | `addresses`, `images`, `limits`, `variables` |
+| `mail/` | templates, keys and sending | `history`, `images`, `keys`, `render`, `send`, `smtp`, `templates` |
 
 `types/` imports nothing. `platform/` and `rules/` import only `types/`, and
 `mail/` imports `types/`, `platform/` and `rules/`. `rules/` also imports no

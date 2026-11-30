@@ -60,6 +60,7 @@ const ADDRESSES: readonly [string, Place][] = [
   ["/app/templates/abc", { kind: "template", id: "abc" }],
   ["/app/emails", { kind: "emails" }],
   ["/app/emails/abc", { kind: "email", id: "abc" }],
+  ["/app/images", { kind: "images" }],
   ["/app/keys", { kind: "keys" }],
   ["/app/settings", { kind: "settings" }],
   ["/app/auth", { kind: "auth" }],
@@ -76,6 +77,7 @@ const PLACES: readonly Place[] = [
   { kind: "emails" },
   { kind: "email", id: "abc" },
   { kind: "email", id: "a/b c" },
+  { kind: "images" },
   { kind: "keys" },
   { kind: "settings" },
 ];
@@ -114,6 +116,7 @@ describe("placePath", () => {
     expect(placePath({ kind: "emails" })).toBe("/app/emails");
     expect(placePath({ kind: "email", id: "abc" })).toBe("/app/emails/abc");
     expect(placePath({ kind: "email", id: "a/b c" })).toBe("/app/emails/a%2Fb%20c");
+    expect(placePath({ kind: "images" })).toBe("/app/images");
     expect(placePath({ kind: "keys" })).toBe("/app/keys");
     expect(placePath({ kind: "settings" })).toBe("/app/settings");
     expect(placePath({ kind: "auth" })).toBe(AUTH_PATH);
@@ -129,7 +132,7 @@ describe("placePath", () => {
 
 describe("tabs", () => {
   test("are in navigation order", () => {
-    expect(TABS).toEqual(["templates", "emails", "keys", "settings"]);
+    expect(TABS).toEqual(["templates", "emails", "images", "keys", "settings"]);
   });
 
   test("the templates screens belong to the templates tab", () => {
@@ -151,6 +154,8 @@ describe("tabs", () => {
   test("each tab opens its first place", () => {
     expect(tabPlace("templates")).toEqual({ kind: "templates" });
     expect(tabPlace("emails")).toEqual({ kind: "emails" });
+    expect(tabOf({ kind: "images" })).toBe("images");
+    expect(tabPlace("images")).toEqual({ kind: "images" });
     expect(tabPlace("keys")).toEqual({ kind: "keys" });
     expect(tabPlace("settings")).toEqual({ kind: "settings" });
   });

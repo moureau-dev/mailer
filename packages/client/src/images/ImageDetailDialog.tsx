@@ -14,6 +14,7 @@ import {
 } from "../components/index.ts";
 import { placePath, type Place } from "../shell/index.ts";
 import { dimensionsLabel, formatBytes, imageTag } from "./images.ts";
+import { useReturnFocus } from "./useReturnFocus.ts";
 
 /** One image in full, with its address, its tag, its alt text and the templates that use it. */
 export function ImageDetailDialog({
@@ -29,6 +30,7 @@ export function ImageDetailDialog({
   onDeleted: (fileDeleted: boolean) => void;
   onNavigate: (place: Place) => void;
 }): ReactElement {
+  const focus = useReturnFocus();
   return (
     <Dialog.Root
       open={image !== null}
@@ -38,7 +40,11 @@ export function ImageDetailDialog({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2.5rem)] w-[calc(100vw-2.5rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-border bg-surface-1 p-5">
+        <Dialog.Content
+          onOpenAutoFocus={focus.remember}
+          onCloseAutoFocus={focus.restore}
+          className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2.5rem)] w-[calc(100vw-2.5rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto border border-border bg-surface-1 p-5"
+        >
           {image !== null && (
             <DetailBody
               key={image.id}

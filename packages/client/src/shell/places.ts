@@ -1,8 +1,8 @@
 /** The sections the navigation shows. */
-export type Tab = "templates" | "emails" | "keys" | "settings";
+export type Tab = "templates" | "emails" | "images" | "keys" | "settings";
 
 /** The tabs in the order the navigation shows them. */
-export const TABS: readonly Tab[] = ["templates", "emails", "keys", "settings"];
+export const TABS: readonly Tab[] = ["templates", "emails", "images", "keys", "settings"];
 
 /** Where in the app a visitor is. */
 export type Place =
@@ -13,6 +13,7 @@ export type Place =
   | { kind: "template"; id: string }
   | { kind: "emails" }
   | { kind: "email"; id: string }
+  | { kind: "images" }
   | { kind: "keys" }
   | { kind: "settings" };
 
@@ -48,6 +49,7 @@ export function parsePlace(pathname: string): Place {
   if (path.startsWith(`${APP_ROOT}/emails/`)) {
     return { kind: "email", id: decoded(path.slice(`${APP_ROOT}/emails/`.length)) };
   }
+  if (path === `${APP_ROOT}/images`) return { kind: "images" };
   if (path === `${APP_ROOT}/keys`) return { kind: "keys" };
   if (path === `${APP_ROOT}/settings`) return { kind: "settings" };
   return { kind: "templates" };
@@ -70,6 +72,8 @@ export function placePath(place: Place): string {
       return `${APP_ROOT}/emails`;
     case "email":
       return `${APP_ROOT}/emails/${encodeURIComponent(place.id)}`;
+    case "images":
+      return `${APP_ROOT}/images`;
     case "keys":
       return `${APP_ROOT}/keys`;
     case "settings":
@@ -87,6 +91,8 @@ export function tabOf(place: Place): Tab | null {
     case "emails":
     case "email":
       return "emails";
+    case "images":
+      return "images";
     case "keys":
       return "keys";
     case "settings":
@@ -104,6 +110,8 @@ export function tabPlace(tab: Tab): Place {
       return { kind: "templates" };
     case "emails":
       return { kind: "emails" };
+    case "images":
+      return { kind: "images" };
     case "keys":
       return { kind: "keys" };
     case "settings":

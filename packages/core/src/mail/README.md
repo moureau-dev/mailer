@@ -15,6 +15,8 @@ no other group imports it.
   row.
 - `smtp/` builds the nodemailer options for the relay, wraps a transporter in a
   `Transport`, and provides `MemoryTransport` for tests.
+- `images/` is the gallery: it prepares and confirms an upload, lists the images
+  with the number of templates that use each, sets an alt text and deletes.
 - `templates/` validates what a person typed, renders it with the samples before
   storing it, previews an unsaved source, and reads, lists and deletes stored
   templates.

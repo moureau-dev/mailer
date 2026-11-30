@@ -5,6 +5,7 @@ Self-hosted transactional email. Write templates with React Email, create API ke
 It is the shape of a hosted email API, on your own machine: a dashboard to write and preview templates, an API and a JavaScript SDK to send them, and a log of what went out. Sign-in is Google through [Basebox](https://basebox.moureau.dev), limited to a list of emails you choose.
 
 - **Templates** are React Email components written in the dashboard, with declared variables, a live preview, and the HTML, plain text and React source one click away.
+- **Images** are uploaded once to a gallery everyone invited shares, and inserted into a template as an `<Img>` tag from the editor. The files live on Basebox's CDN.
 - **API keys** are created, rotated and deleted in the dashboard. Only a hash is stored.
 - **Sending** goes through your relay: by template with variables, or with raw HTML or text.
 - **The send log** shows every email the instance handed to the relay.

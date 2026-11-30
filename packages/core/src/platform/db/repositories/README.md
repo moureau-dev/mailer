@@ -12,6 +12,7 @@ them all over one connection and hands them out as `db.users`, `db.sessions`,
 - `templates/` - email templates, by id and by slug
 - `apiKeys/` - API keys as stored: a name, a prefix and a hash
 - `emails/` - the send log
+- `images/` - the image gallery
 
 A repository stores and reads; it checks nothing about what it is given beyond
 what the table enforces. The rules live in `rules/` and `mail/`.

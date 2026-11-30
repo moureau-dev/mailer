@@ -4,6 +4,7 @@ import { ApiError, api, onAuthFailure, unwrap } from "./api.ts";
 import { initAuth, signOut } from "./auth.ts";
 import { Action, EmptyState, ListSkeleton, Skeleton } from "./components";
 import { EmailScreen, EmailsScreen } from "./emails";
+import { ImagesScreen } from "./images";
 import { KeysScreen } from "./keys";
 import { forgetSession, sessionId } from "./session.ts";
 import { SettingsScreen } from "./settings";
@@ -162,6 +163,7 @@ export function App(): ReactElement {
         {place.kind === "template" && <TemplateEditor key={place.id} id={place.id} onNavigate={go} />}
         {place.kind === "emails" && <EmailsScreen onNavigate={go} />}
         {place.kind === "email" && <EmailScreen key={place.id} id={place.id} onNavigate={go} />}
+        {place.kind === "images" && <ImagesScreen onNavigate={go} />}
         {place.kind === "keys" && <KeysScreen />}
         {place.kind === "settings" && <SettingsScreen email={boot.user.email} />}
       </Suspense>

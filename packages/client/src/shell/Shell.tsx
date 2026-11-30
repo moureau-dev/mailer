@@ -1,12 +1,13 @@
 import type { MouseEvent, ReactElement, ReactNode } from "react";
 import { MotionConfig } from "motion/react";
 import * as m from "motion/react-m";
-import { KeyRound, LayoutTemplate, Mail, Settings, type LucideIcon } from "lucide-react";
+import { Images, KeyRound, LayoutTemplate, Mail, Settings, type LucideIcon } from "lucide-react";
 import { placePath, TABS, tabOf, tabPlace, type Place, type Tab } from "./places.ts";
 
 const LABELS: Record<Tab, string> = {
   templates: "Templates",
   emails: "Emails",
+  images: "Images",
   keys: "API keys",
   settings: "Settings",
 };
@@ -14,6 +15,7 @@ const LABELS: Record<Tab, string> = {
 const ICONS: Record<Tab, LucideIcon> = {
   templates: LayoutTemplate,
   emails: Mail,
+  images: Images,
   keys: KeyRound,
   settings: Settings,
 };

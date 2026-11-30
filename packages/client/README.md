@@ -17,6 +17,7 @@ Every place is an address under `/app`, and `src/shell/places.ts` turns an addre
 | `/app/templates/<id>` | The editor for a stored template. |
 | `/app/emails` | Emails. |
 | `/app/emails/<id>` | One email. |
+| `/app/images` | The image gallery. |
 | `/app/keys` | API keys. |
 | `/app/settings` | Settings. |
 | Any other address under `/app` | Templates. |
@@ -48,6 +49,7 @@ src/
                   ErrorNote, Field, MotionRoot, Screen, Skeleton, ListSkeleton,
                   StatusBadge, the time helpers, useLoad and the media query hooks
   emails/         the log and one email, with emails.ts for their logic
+  images/         the gallery screen and the image picker, with images.ts and upload.ts for their logic
   keys/           the API key screen, with keys.ts for its logic
   settings/       the settings screen, with settings.ts for the theme options
   shell/          the frame and its tabs, the place parser, the router, the leave guard
@@ -83,6 +85,12 @@ Saving does not start until the draft's own checks pass. The server stores only 
 ## Emails
 
 `EmailsScreen` reads the send log one page of 25 at a time, filtered by status and template. Each row shows the status, subject, first recipient and how many more, the template slug or "Raw content", who sent it, and how long ago. An email opens its own screen with From, To, Cc and Bcc, the template, the sender, the time, the message id, the email id, and the relay's error when it failed. Message bodies are not stored. "Sent" means the relay accepted the message; delivery is not tracked. A missing row says it may have been pruned. `emails.ts` holds the filters, the paging and the labels, with their tests.
+
+## Images
+
+`ImagesScreen` is the gallery: a grid of the images everyone invited shares, 24 to a page, with a search over filenames and alt texts. Upload takes PNG, JPEG, GIF and WebP up to 5 MB, from the file chooser or dropped on the screen. The browser sends the bytes straight to storage: the server is asked for an address first and told to confirm afterwards, and `upload.ts` holds those steps. An image opens a dialog with its address, the `<Img>` tag to paste, its alt text, the templates that use it, and delete. Deleting deletes the file too, so it stops showing in emails already sent; storage does that only for the person who uploaded it, and the screen says so when the file stays.
+
+`ImagePicker` is the same grid in a dialog. The template editor opens it from "Insert image" and puts the chosen image's tag where the cursor is, adding `Img` to the template's `react-email` import when it is missing (`templates/editor/insert.ts`).
 
 ## API keys
 

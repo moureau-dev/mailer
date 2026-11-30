@@ -224,6 +224,7 @@ export default function ExportComplete({ name, archive }: { name: string; archiv
 - Import components and `render` helpers from `react-email` (version 6, one package).
 - A template is identified by its slug: lowercase letters, digits and hyphens.
 - A template is saved only if it renders with its sample values.
+- Images are not attached to a send. Upload them in the dashboard under Images and point an `<Img src>` at the address the gallery gives.
 
 ---
 
