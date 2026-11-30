@@ -1,0 +1,17 @@
+# Sources and build inputs (the package ships only dist/)
+src/
+scripts/
+*.test.ts
+
+# Tooling and config
+tsconfig.json
+tsconfig.build.json
+bun.lock
+.git/
+.gitignore
+
+# Outputs and caches
+node_modules/
+*.tgz
+*.tsbuildinfo
+.types/

@@ -28,6 +28,10 @@
   "publishConfig": {
     "access": "public"
   },
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "prepublishOnly": "bun run build"
+  },
   "devDependencies": {
     "@elysiajs/eden": "^1.4.9",
     "esbuild": "^0.28.2"

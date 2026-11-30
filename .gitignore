@@ -22,3 +22,6 @@ data/
 # Editors and OS
 .DS_Store
 *.log
+
+# Declarations written while the SDK is built
+.types/
