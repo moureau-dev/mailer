@@ -1,0 +1,64 @@
+# yaml-language-server: $schema=https://menina.moureau.dev/schema/v1/menina.schema.json
+version: 1
+project: mailer
+environment: production
+
+vars:
+  ENVIRONMENT: production
+  DOMAIN: mailer.moureau.dev
+
+defaults:
+  context: .
+  tag: ${ENVIRONMENT}
+  registry: registry.moureau.dev
+
+storages:
+  data:
+    # SQLite only: templates, key hashes and the send log. No message bodies.
+    size: 100Mi
+    path: /data
+
+apps:
+  mailer:
+    dockerfile: Dockerfile
+    service: { port: 8787 }
+    exposure:
+      http:
+        hosts: ["${DOMAIN}"]
+    env:
+      NODE_ENV: production
+      # The Menina proxy reaches the server over the pod network, not loopback.
+      HOST: "0.0.0.0"
+      PORT: "8787"
+      PUBLIC_URL: https://${DOMAIN}
+      DATABASE_PATH: /data/mailer.sqlite
+      MAILER_FROM_DOMAINS: moureau.dev
+      MAILER_DEFAULT_FROM: "Moureau <noreply@moureau.dev>"
+      # The Postfix relay of the infrastructure project, reached inside the cluster.
+      SMTP_HOST: mail-relay.infrastructure-production.svc.cluster.local
+      SMTP_PORT: "587"
+      # A plain hop on the pod network; the relay speaks TLS to the outside.
+      SMTP_IGNORE_TLS: "true"
+    secrets:
+      # Public by design, but kept with the other per-instance values.
+      - BB_ANON_KEY
+      # Comma-separated emails allowed to sign in. Unset means nobody.
+      - MAILER_ALLOWED_EMAILS
+    storage: [data]
+    # SQLite on one volume: one pod.
+    replicas: 1
+    resources:
+      cpu: "384m"
+      memory: 384Mi
+    health:
+      readiness: /health
+      liveness: /health
+    verification:
+      path: /health
+      expectStatus: [200]
+      timeout: 30s
+      failurePolicy: keep
+    recovery:
+      # Migrations run on startup and are never reversed, so keep a failed
+      # release in place rather than rolling the image back under a newer schema.
+      policy: none

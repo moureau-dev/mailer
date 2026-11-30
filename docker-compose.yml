@@ -1,0 +1,32 @@
+services:
+  mailer:
+    build:
+      context: .
+    image: mailer:local
+    env_file:
+      - .env
+    environment:
+      DATABASE_PATH: /data/mailer.sqlite
+      # Sends go to the mail catcher below, never to a real relay.
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_IGNORE_TLS: "true"
+    ports:
+      # Loopback only: the dashboard is not published to the network.
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - mailer-data:/data
+    depends_on:
+      - mailpit
+    restart: unless-stopped
+
+  # A local inbox for everything the mailer sends: http://127.0.0.1:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
+    restart: unless-stopped
+
+volumes:
+  mailer-data:
