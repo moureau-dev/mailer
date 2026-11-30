@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -26,24 +26,20 @@ run([...bundle, "--main-fields=module,main", "--format=esm", "--outfile=dist/ind
 run([...bundle, "--main-fields=main,module", "--format=cjs", "--outfile=dist/index.cjs"]);
 
 // The compiler follows the server's types to check the SDK against them, and
-// writes declarations for everything it reads. Only this package's are kept.
+// writes declarations for everything it reads. Only this package's one file is
+// kept. It must import nothing: no server, and no sibling file either, since a
+// relative import in a declaration resolves differently for `import` and for
+// `require`.
 run(["bunx", "tsc", "-p", "tsconfig.build.json"]);
-const emitted = join(types, "packages", "sdk-js", "src");
-for (const name of readdirSync(emitted)) {
-  if (name.endsWith(".d.ts") && !name.endsWith(".test.d.ts")) cpSync(join(emitted, name), join(dist, name));
-}
+const declaration = readFileSync(join(types, "packages", "sdk-js", "src", "index.d.ts"), "utf8");
 rmSync(types, { recursive: true, force: true });
 
-const declarations = readdirSync(dist).filter((name) => name.endsWith(".d.ts"));
-if (!declarations.includes("index.d.ts")) throw new Error("the build wrote no index.d.ts");
-for (const name of declarations) {
-  const text = readFileSync(join(dist, name), "utf8");
-  for (const match of text.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)) {
-    const specifier = match[1] ?? "";
-    if (!specifier.startsWith("./")) {
-      throw new Error(`dist/${name} imports ${specifier}: the published types must stand alone`);
-    }
-  }
+const imported = declaration.match(/(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/);
+if (imported) {
+  throw new Error(`the declarations import ${imported[1]}: the published types must stand alone in one file`);
 }
+// The same declarations serve both entry points, under the name each one looks for.
+writeFileSync(join(dist, "index.d.ts"), declaration);
+writeFileSync(join(dist, "index.d.cts"), declaration);
 
-console.log(`wrote dist/ with ${declarations.join(", ")}`);
+console.log("wrote dist/ with index.js, index.cjs, index.d.ts and index.d.cts");
