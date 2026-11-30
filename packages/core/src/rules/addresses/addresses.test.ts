@@ -78,6 +78,12 @@ describe("parseAddress", () => {
     expect(caught(() => parseAddress("ana @example.com")).code).toBe("INVALID_ADDRESS");
   });
 
+  test("refuses a control character, in the address or in the name", () => {
+    expect(caught(() => parseAddress("ana\u0000@example.com")).code).toBe("INVALID_ADDRESS");
+    expect(caught(() => parseAddress("Ana\u0007 <ana@example.com>")).code).toBe("INVALID_ADDRESS");
+    expect(caught(() => parseAddress("Ana\tLima <ana@example.com>")).code).toBe("INVALID_ADDRESS");
+  });
+
   test("refuses a line feed", () => {
     expect(caught(() => parseAddress("ana@example.com\n")).code).toBe("INVALID_ADDRESS");
   });

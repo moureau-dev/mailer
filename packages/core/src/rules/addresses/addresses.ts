@@ -8,6 +8,7 @@ export interface ParsedAddress {
 }
 
 const LINE_BREAK = /[\r\n]/;
+const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
 const INVALID_ADDRESS_CHARACTERS = /[<>(),;:"]/;
 const DOMAIN_CHARACTERS = /^[A-Za-z0-9.-]+$/;
 const UNQUOTED_NAME = /^[\p{L}\p{N} .\-_']+$/u;
@@ -20,7 +21,7 @@ function refuseAddress(value: string): never {
   });
 }
 
-function checkAddress(value: string, raw: string): string {
+function checkAddress({ value, raw }: { value: string; raw: string }): string {
   if (/\s/.test(value) || INVALID_ADDRESS_CHARACTERS.test(value)) refuseAddress(raw);
 
   const parts = value.split("@");
@@ -50,6 +51,7 @@ function readName(display: string): string | null {
 
 /** Parses `a@b.co`, `Name <a@b.co>` or `"Name" <a@b.co>`. */
 export function parseAddress(value: string): ParsedAddress {
+  if (CONTROL_CHARACTER.test(value)) refuseAddress(value);
   if (LINE_BREAK.test(value) || value.trim() === "") refuseAddress(value);
 
   const text = value.trim();
@@ -57,14 +59,14 @@ export function parseAddress(value: string): ParsedAddress {
   const close = text.indexOf(">");
 
   if (open === -1 && close === -1) {
-    return { address: checkAddress(text, value), name: null };
+    return { address: checkAddress({ value: text, raw: value }), name: null };
   }
 
   if (open === -1 || close === -1 || close < open) refuseAddress(value);
   if (text.slice(close + 1).trim() !== "") refuseAddress(value);
 
   const address = text.slice(open + 1, close).trim();
-  return { address: checkAddress(address, value), name: readName(text.slice(0, open).trim()) };
+  return { address: checkAddress({ value: address, raw: value }), name: readName(text.slice(0, open).trim()) };
 }
 
 /** Writes an address back as a header value: `a@b.co` or `Name <a@b.co>`. */
