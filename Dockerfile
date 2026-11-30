@@ -45,6 +45,11 @@ COPY packages/server/src packages/server/src
 COPY --from=build /app/packages/client/dist packages/client/dist
 COPY --from=build /app/packages/landing/dist packages/landing/dist
 
+# COPY keeps the modes the files had where the image was built. A checkout made
+# under a strict umask is readable by its owner only, and the server does not
+# run as the owner here.
+RUN chmod -R a+rX package.json bun.lock tsconfig.json llms.txt packages
+
 # The database and the compiled templates are the only things written at run
 # time, and the unprivileged user owns both.
 RUN mkdir -p /data packages/core/.cache && chown -R bun:bun /data packages/core/.cache
