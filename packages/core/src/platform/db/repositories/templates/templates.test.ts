@@ -196,6 +196,16 @@ describe("TemplatesRepository", () => {
     for (const template of listed) expect("source" in template).toBe(false);
   });
 
+  test("sources returns each template's source with its id, slug and name, by name", () => {
+    const zulu = repository.create({ input: input({ slug: "zulu", name: "Zulu", source: "export default 1;" }), by: "u1" });
+    const alpha = repository.create({ input: input({ slug: "alpha", name: "Alpha", source: "export default 2;" }), by: "u1" });
+
+    expect(repository.sources()).toEqual([
+      { id: alpha.id, slug: "alpha", name: "Alpha", source: "export default 2;" },
+      { id: zulu.id, slug: "zulu", name: "Zulu", source: "export default 1;" },
+    ]);
+  });
+
   test("delete removes the row and returns true", () => {
     const created = repository.create({ input: input(), by: "u1" });
 

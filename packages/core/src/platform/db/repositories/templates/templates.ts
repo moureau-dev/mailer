@@ -77,6 +77,15 @@ export class TemplatesRepository extends Repository {
       .all();
   }
 
+  /** Every template's source with enough to name it, for finding what a source refers to. */
+  sources(): { id: string; slug: string; name: string; source: string }[] {
+    return this.orm
+      .select({ id: templates.id, slug: templates.slug, name: templates.name, source: templates.source })
+      .from(templates)
+      .orderBy(asc(templates.name))
+      .all();
+  }
+
   /** Replaces a template's fields and returns it, or null when there is no such id. */
   update({ id, input, by }: { id: string; input: TemplateInput; by: string }): Template | null {
     try {

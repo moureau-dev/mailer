@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { EMAIL_STATUSES, type Recipients, type TemplateVariable } from "../../types";
+import { EMAIL_STATUSES, IMAGE_STATUSES, type Recipients, type TemplateVariable } from "../../types";
 
 /**
  * The tables as the migrations leave them. The migrations stay the source of
@@ -81,4 +81,26 @@ export const emails = sqliteTable(
   ],
 );
 
-export const schema = { users, sessions, templates, apiKeys, emails };
+export const images = sqliteTable(
+  "images",
+  {
+    id: text("id").primaryKey().default(newId),
+    url: text("url").notNull().unique(),
+    assetId: text("asset_id").notNull(),
+    filename: text("filename").notNull(),
+    mimeType: text("mime_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    alt: text("alt").notNull().default(""),
+    status: text("status", { enum: IMAGE_STATUSES as [string, ...string[]] })
+      .$type<(typeof IMAGE_STATUSES)[number]>()
+      .notNull(),
+    uploadedBy: text("uploaded_by").notNull(),
+    uploaderId: text("uploader_id").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [index("idx_images_created_at").on(table.createdAt)],
+);
+
+export const schema = { users, sessions, templates, apiKeys, emails, images };

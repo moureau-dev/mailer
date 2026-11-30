@@ -21,14 +21,14 @@ describe("opening the database", () => {
   test("creates the folder and applies the shipped migrations", () => {
     const path = join(mkdtempSync(join(tmpdir(), "mailer-open-")), "nested", "deeper", "mailer.sqlite");
     new Db(path).close();
-    expect(applied(path)).toEqual(["001_initial.up.sql"]);
+    expect(applied(path)).toEqual(["001_initial.up.sql", "002_images.up.sql"]);
   });
 
   test("applies each migration once, however often the file is opened", () => {
     const path = temporaryDatabasePath();
     new Db(path).close();
     new Db(path).close();
-    expect(applied(path)).toEqual(["001_initial.up.sql"]);
+    expect(applied(path)).toEqual(["001_initial.up.sql", "002_images.up.sql"]);
   });
 
   test("applies migrations in filename order and picks up new ones on the next start", () => {
