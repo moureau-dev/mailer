@@ -11,6 +11,7 @@ import {
   createKey,
   deleteKey,
   generateSecret,
+  getKey,
   hashSecret,
   KEY_PREFIX_LENGTH,
   listKeys,
@@ -182,6 +183,20 @@ describe("listKeys", () => {
     if (key === undefined) throw new Error("the key was not listed");
 
     expect("hash" in key).toBe(false);
+  });
+});
+
+describe("getKey", () => {
+  test("returns the key without a hash", () => {
+    const issued = issue("billing");
+    const key = getKey({ db, id: issued.key.id });
+
+    expect(key).toEqual(issued.key);
+    expect("hash" in key).toBe(false);
+  });
+
+  test("an unknown id is KEY_NOT_FOUND", () => {
+    expect(() => getKey({ db, id: "missing" })).toThrow("API key not found");
   });
 });
 

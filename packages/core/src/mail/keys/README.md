@@ -14,6 +14,7 @@ short visible prefix.
 - `looksLikeSecret`
 - `createKey`
 - `listKeys`
+- `getKey`
 - `rotateKey`
 - `deleteKey`
 - `verifyKey`

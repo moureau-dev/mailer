@@ -391,6 +391,21 @@ describe("send", () => {
       expect(db.emails.list().total).toBe(2);
     });
 
+    test("a send a person makes as a key is logged under both, and counts toward the key's limit", async () => {
+      createTemplate();
+      const key = createKey("shared");
+      const limiter = new RateLimiter({ limit: 1, now: () => 0 });
+      const limited: SendDeps = { ...deps, limiter };
+      const sender: Sender = { kind: "key", keyId: key.id, keyName: key.name, by: "ana@example.com" };
+
+      const email = await send({ deps: limited, sender, message: templateMessage() });
+      expect(email).toMatchObject({ apiKeyId: key.id, apiKeyName: "shared", sentBy: "ana@example.com" });
+
+      const error = await refusal(send({ deps: limited, sender, message: templateMessage() }));
+      expect(error.code).toBe("RATE_LIMITED");
+      expect(transport.sent).toHaveLength(1);
+    });
+
     test("never limits a user sender", async () => {
       const limiter = new RateLimiter({ limit: 1, now: () => 0 });
       const limited: SendDeps = { ...deps, limiter };

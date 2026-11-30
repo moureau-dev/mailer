@@ -1,13 +1,12 @@
 import type { ReactElement } from "react";
 import { Dialog } from "radix-ui";
 import type { ListedImage } from "../api.ts";
-import { Action } from "../components/index.ts";
+import { Action, useReturnFocus } from "../components/index.ts";
 import { GalleryResults } from "./GalleryResults.tsx";
 import { GallerySearch } from "./GallerySearch.tsx";
 import { UploadControl } from "./UploadControl.tsx";
 import { UploadNotes } from "./UploadNotes.tsx";
 import { useGallery } from "./useGallery.ts";
-import { useReturnFocus } from "./useReturnFocus.ts";
 
 /** The dialog the template editor opens to choose an image. */
 export function ImagePicker({

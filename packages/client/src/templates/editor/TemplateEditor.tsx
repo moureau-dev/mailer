@@ -33,6 +33,7 @@ import { debounced } from "./preview.ts";
 import { problemsByField, refusedField } from "./save.ts";
 import { Snippet } from "./Snippet.tsx";
 import { SourceEditor, type SourceEditorHandle } from "./SourceEditor.tsx";
+import { TestSendDialog } from "./TestSendDialog.tsx";
 import { VariablesEditor } from "./VariablesEditor.tsx";
 
 type Navigate = (place: Place, options?: { replace?: boolean }) => void;
@@ -46,8 +47,6 @@ interface Rendering {
   text: string;
   subject: string;
 }
-
-type TestSend = { state: "idle" } | { state: "sending" } | { state: "sent"; to: string } | { state: "failed"; message: string };
 
 type Lookup = { kind: "found"; template: Template } | { kind: "missing" };
 
@@ -78,7 +77,16 @@ function BackLink({ onNavigate }: { onNavigate: Navigate }): ReactElement {
  * The template editor: a new template when `id` is null, a stored one
  * otherwise. It loads the template, then hands it to the form.
  */
-export function TemplateEditor({ id, onNavigate }: { id: string | null; onNavigate: Navigate }): ReactElement {
+export function TemplateEditor({
+  id,
+  email,
+  onNavigate,
+}: {
+  id: string | null;
+  /** The signed-in person's address, where a test send goes. */
+  email: string;
+  onNavigate: Navigate;
+}): ReactElement {
   const lookup = useLoad<Lookup | null>({
     load: async () => {
       if (id === null) return null;
@@ -93,7 +101,7 @@ export function TemplateEditor({ id, onNavigate }: { id: string | null; onNaviga
     key: id ?? "",
   });
 
-  if (id === null) return <EditorForm stored={null} onNavigate={onNavigate} />;
+  if (id === null) return <EditorForm stored={null} email={email} onNavigate={onNavigate} />;
 
   if (lookup.error !== null) {
     return (
@@ -147,11 +155,21 @@ export function TemplateEditor({ id, onNavigate }: { id: string | null; onNaviga
     );
   }
 
-  return <EditorForm key={lookup.data.template.id} stored={lookup.data.template} onNavigate={onNavigate} />;
+  return (
+    <EditorForm key={lookup.data.template.id} stored={lookup.data.template} email={email} onNavigate={onNavigate} />
+  );
 }
 
 /** The form itself: the fields, the source, the variables, and the preview beside them. */
-function EditorForm({ stored: initial, onNavigate }: { stored: Template | null; onNavigate: Navigate }): ReactElement {
+function EditorForm({
+  stored: initial,
+  email,
+  onNavigate,
+}: {
+  stored: Template | null;
+  email: string;
+  onNavigate: Navigate;
+}): ReactElement {
   const [stored, setStored] = useState<Template | null>(initial);
   const [saved, setSaved] = useState<Draft>(() => (initial ? draftFromTemplate(initial) : newDraft()));
   const [draft, setDraft] = useState<Draft>(saved);
@@ -159,7 +177,7 @@ function EditorForm({ stored: initial, onNavigate }: { stored: Template | null; 
   const [refused, setRefused] = useState<{ field: string; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [test, setTest] = useState<TestSend>({ state: "idle" });
+  const [testing, setTesting] = useState(false);
   const [deleting, setDeleting] = useState<{ open: boolean; busy: boolean; error: string | null }>({
     open: false,
     busy: false,
@@ -184,7 +202,6 @@ function EditorForm({ stored: initial, onNavigate }: { stored: Template | null; 
     setDraft(next);
     setRefused(null);
     setSaveError(null);
-    setTest({ state: "idle" });
   }
 
   // The preview: asked for once the typing pauses, and an answer a newer one overtook is dropped.
@@ -267,19 +284,6 @@ function EditorForm({ stored: initial, onNavigate }: { stored: Template | null; 
       else setSaveError(messageOf({ failure, fallback: "The template could not be saved." }));
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function sendTest(): Promise<void> {
-    if (!stored) return;
-    setTest({ state: "sending" });
-    try {
-      const { email } = await unwrap(
-        api.templates({ id: stored.id }).test.post({ variables: draftSampleValues(saved) }),
-      );
-      setTest({ state: "sent", to: email.recipients.to[0] ?? "your address" });
-    } catch (failure) {
-      setTest({ state: "failed", message: messageOf({ failure, fallback: "The test could not be sent." }) });
     }
   }
 
@@ -423,13 +427,8 @@ function EditorForm({ stored: initial, onNavigate }: { stored: Template | null; 
         actions={
           <>
             {stored && (
-              <Action
-                tone="secondary"
-                onClick={() => void sendTest()}
-                busy={test.state === "sending"}
-                disabled={dirty}
-              >
-                Send test to me
+              <Action tone="secondary" onClick={() => setTesting(true)} disabled={dirty}>
+                Send test
               </Action>
             )}
             {stored && (
@@ -449,12 +448,6 @@ function EditorForm({ stored: initial, onNavigate }: { stored: Template | null; 
           </p>
           {stored && dirty && <p className="card-text">Save your changes before sending a test.</p>}
           {saveError !== null && <ErrorNote message={saveError} />}
-          {test.state === "sent" && (
-            <p role="status" className="text-sm text-success">
-              Sent to {test.to}. It is in the Emails log.
-            </p>
-          )}
-          {test.state === "failed" && <ErrorNote message={test.message} />}
         </div>
 
         {wide ? (
@@ -495,6 +488,16 @@ function EditorForm({ stored: initial, onNavigate }: { stored: Template | null; 
         onConfirm={() => void remove()}
         onCancel={() => setDeleting({ open: false, busy: false, error: null })}
       />
+
+      {stored && (
+        <TestSendDialog
+          open={testing}
+          template={stored}
+          email={email}
+          onClose={() => setTesting(false)}
+          onNavigate={onNavigate}
+        />
+      )}
 
       <ImagePicker
         open={picking}

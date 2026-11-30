@@ -5,11 +5,14 @@ export function Field({
   label,
   hint,
   error,
+  verbatim = false,
   children,
 }: {
   label: string;
   hint?: string;
   error?: string;
+  /** Shows the label as it is written, for a name whose letter case matters. */
+  verbatim?: boolean;
   /** Receives the ids to put on the control. */
   children: (ids: { id: string; describedBy: string | undefined; invalid: boolean }) => ReactNode;
 }) {
@@ -19,7 +22,7 @@ export function Field({
   const describedBy = [hint ? hintId : "", error ? errorId : ""].filter(Boolean).join(" ") || undefined;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="label-mono">
+      <label htmlFor={id} className={verbatim ? "code-mono" : "label-mono"}>
         {label}
       </label>
       {children({ id, describedBy, invalid: Boolean(error) })}

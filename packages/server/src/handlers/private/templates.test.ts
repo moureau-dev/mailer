@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createKey } from "@mailer/core/mail/keys";
 import type { Email, Template, TemplateVariable } from "@mailer/core/types";
 import { ANA, BOB, SESSIONS, call, mount, testDeps } from "../../testing.ts";
 import { sessionContext } from "../../middlewares";
@@ -360,6 +361,59 @@ describe("template test sends", () => {
 
     expect(response.status).toBe(404);
     expect((await bodyOf<ErrorResponse>(response)).code).toBe("TEMPLATE_NOT_FOUND");
+    expect(deps.transport.sent).toEqual([]);
+  });
+
+  test("a test send as an API key is logged under the key and the caller", async () => {
+    const { deps, app } = setup();
+    const created = await createTemplate(app);
+    const { key } = createKey({ db: deps.db, name: "billing", by: ANA.email });
+
+    const response = await call(app, {
+      method: "POST",
+      path: `/api/templates/${created.id}/test`,
+      bearer: SESSIONS.ana,
+      body: { apiKeyId: key.id },
+    });
+
+    expect(response.status).toBe(200);
+    const { email } = await bodyOf<EmailResponse>(response);
+    expect(email).toMatchObject({ apiKeyId: key.id, apiKeyName: "billing", sentBy: ANA.email });
+    expect(deps.transport.sent[0]?.to).toEqual([ANA.email]);
+    // The key was not presented, so it does not count as used.
+    expect(deps.db.apiKeys.get(key.id)?.lastUsedAt).toBeNull();
+  });
+
+  test("a test send as a key counts toward that key's limit, and one without a key never does", async () => {
+    const { deps, app } = setup();
+    const created = await createTemplate(app);
+    const { key } = createKey({ db: deps.db, name: "billing", by: ANA.email });
+    const sendAs = (body: Record<string, unknown>) =>
+      call(app, { method: "POST", path: `/api/templates/${created.id}/test`, bearer: SESSIONS.ana, body });
+
+    // The test server allows three sends a minute.
+    for (let attempt = 0; attempt < 3; attempt += 1) expect((await sendAs({ apiKeyId: key.id })).status).toBe(200);
+    const limited = await sendAs({ apiKeyId: key.id });
+    expect(limited.status).toBe(429);
+    expect((await bodyOf<ErrorResponse>(limited)).code).toBe("RATE_LIMITED");
+
+    expect((await sendAs({})).status).toBe(200);
+    expect(deps.transport.sent).toHaveLength(4);
+  });
+
+  test("a test send as an unknown key is 404 and sends nothing", async () => {
+    const { deps, app } = setup();
+    const created = await createTemplate(app);
+
+    const response = await call(app, {
+      method: "POST",
+      path: `/api/templates/${created.id}/test`,
+      bearer: SESSIONS.ana,
+      body: { apiKeyId: "missing" },
+    });
+
+    expect(response.status).toBe(404);
+    expect((await bodyOf<ErrorResponse>(response)).code).toBe("KEY_NOT_FOUND");
     expect(deps.transport.sent).toEqual([]);
   });
 });

@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Template editor** — a source editor with a live preview that follows the
   typing, a desktop and a mobile width, and the rendered HTML, the plain text
   and the React source one tab away, each with a copy button. A stored template
-  can be sent to the signed-in address as a test.
+  can be sent to the signed-in address as a test, with its sample values or
+  others typed for that send, as the signed-in person or as one of the API keys.
 - **Render worker** — templates are compiled and rendered in a worker thread. A
   render that outlasts five seconds ends with its worker replaced, and a worker
   is recycled after 200 distinct sources.

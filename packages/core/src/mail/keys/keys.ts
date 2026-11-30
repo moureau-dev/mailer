@@ -70,6 +70,19 @@ export function listKeys({ db }: { db: Db }): ApiKey[] {
   return db.apiKeys.list().map(toApiKey);
 }
 
+/** One key, without its hash or secret. */
+export function getKey({ db, id }: { db: Db; id: string }): ApiKey {
+  const record = db.apiKeys.get(id);
+  if (record === null) {
+    throw new MailerError({
+      code: "KEY_NOT_FOUND",
+      message: "API key not found",
+      details: { id },
+    });
+  }
+  return toApiKey(record);
+}
+
 /** Replaces a key's secret and returns the key with the new one. */
 export function rotateKey({ db, id }: { db: Db; id: string }): IssuedApiKey {
   const secret = generateSecret();

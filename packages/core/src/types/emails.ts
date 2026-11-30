@@ -70,9 +70,12 @@ export interface SendMessage {
   text?: string;
 }
 
-/** Who is sending: an API key, a signed-in person, or the command line. */
+/**
+ * Who is sending: an API key, a signed-in person, or the command line. A key
+ * send carries `by` when a person made it from the dashboard as that key.
+ */
 export type Sender =
-  | { kind: "key"; keyId: string; keyName: string }
+  | { kind: "key"; keyId: string; keyName: string; by?: string }
   | { kind: "user"; email: string }
   | { kind: "cli" };
 

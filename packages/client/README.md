@@ -78,7 +78,9 @@ The form holds the name, slug, subject, optional From address, the TSX source in
 
 The preview asks `POST /api/render` once the typing pauses for 500 ms. An answer a newer request has overtaken is dropped. The panel has four tabs, Preview, HTML, Plain text and React, and a desktop or 375 px width for the first. The Preview tab draws the rendered HTML in an iframe with `sandbox=""`: a template is code, and its output must not run with the dashboard's access to the page or its session.
 
-Saving does not start until the draft's own checks pass. The server stores only a template that renders with its sample values. A refusal names the field to show it beside, through `save.ts`. A stored template can send a test to the signed-in address with `POST /api/templates/:id/test`; the button is off while there are unsaved changes, and the send uses the saved sample values. The editor asks before leaving with unsaved changes, both inside the app through the leave guard in `shell/guard.ts` and on a reload or a closed tab. Deleting asks for confirmation and returns to the list.
+Saving does not start until the draft's own checks pass. The server stores only a template that renders with its sample values. A refusal names the field to show it beside, through `save.ts`. The editor asks before leaving with unsaved changes, both inside the app through the leave guard in `shell/guard.ts` and on a reload or a closed tab. Deleting asks for confirmation and returns to the list.
+
+"Send test" opens a dialog that sends the stored template to the signed-in address with `POST /api/templates/:id/test`; the button is off while there are unsaved changes. The dialog has one field per variable, starting from the saved sample, and a problem is shown beside the field it is about. When the instance has API keys, "Send as" chooses between the signed-in person and a key: a test sent as a key is logged under the key and the person, and counts toward the key's limit. `testSend.ts` holds the fields, the values and the choices, with their tests.
 
 `draft.ts`, `preview.ts` and `save.ts` hold the logic and their tests.
 

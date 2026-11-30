@@ -53,7 +53,7 @@ src/
 | `POST /api/keys/:id/rotate` | Signed in and invited | Rotates a key and returns the new secret once. |
 | `POST /api/render` | Signed in and invited | Renders an unsaved template source with its subject and values. |
 | `POST /api/templates/` | Signed in and invited | Creates a template, after rendering it with its sample values. |
-| `POST /api/templates/:id/test` | Signed in and invited | Sends the template to the signed-in address. |
+| `POST /api/templates/:id/test` | Signed in and invited | Sends the template to the signed-in address, with the sample values or the ones given, as the caller or as an API key named by `apiKeyId`. |
 | `POST /v1/emails/` | API key | Sends a message through the pipeline as that key. |
 | `PUT /api/templates/:id` | Signed in and invited | Updates a template, after rendering it with its sample values. |
 

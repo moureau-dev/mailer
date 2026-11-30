@@ -62,10 +62,15 @@ export function recipientSummary(email: Pick<Email, "recipients">): string {
   return `${first} and ${all.length - 1} more`;
 }
 
-/** Who sent it: the key's name, "Test send by <email>", "Command line", or "A deleted key". */
+/**
+ * Who sent it: the key's name, "Test send by <email>", "Command line", or "A
+ * deleted key". A test a person sent as a key names both.
+ */
 export function senderLabel(email: Pick<Email, "apiKeyId" | "apiKeyName" | "sentBy">): string {
-  if (email.apiKeyName !== null && email.apiKeyId !== null) return email.apiKeyName;
-  if (email.apiKeyName !== null) return `A deleted key (${email.apiKeyName})`;
+  if (email.apiKeyName !== null) {
+    const key = email.apiKeyId !== null ? email.apiKeyName : `A deleted key (${email.apiKeyName})`;
+    return email.sentBy !== null ? `${key}, test by ${email.sentBy}` : key;
+  }
   if (email.sentBy === "cli") return "Command line";
   if (email.sentBy !== null) return `Test send by ${email.sentBy}`;
   return "Unknown";

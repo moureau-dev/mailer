@@ -168,6 +168,15 @@ describe("senderLabel", () => {
     );
   });
 
+  test("a test a person sent as a key names both", () => {
+    expect(senderLabel({ apiKeyId: "key-1", apiKeyName: "Production", sentBy: "ana@example.com" })).toBe(
+      "Production, test by ana@example.com",
+    );
+    expect(senderLabel({ apiKeyId: null, apiKeyName: "Production", sentBy: "ana@example.com" })).toBe(
+      "A deleted key (Production), test by ana@example.com",
+    );
+  });
+
   test("the command line", () => {
     expect(senderLabel({ apiKeyId: null, apiKeyName: null, sentBy: "cli" })).toBe("Command line");
   });

@@ -11,10 +11,10 @@ import {
   Skeleton,
   formatTime,
   useLoad,
+  useReturnFocus,
 } from "../components/index.ts";
 import { placePath, type Place } from "../shell/index.ts";
 import { dimensionsLabel, formatBytes, imageTag } from "./images.ts";
-import { useReturnFocus } from "./useReturnFocus.ts";
 
 /** One image in full, with its address, its tag, its alt text and the templates that use it. */
 export function ImageDetailDialog({

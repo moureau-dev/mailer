@@ -115,7 +115,7 @@ function resolveSubject({
 /** The log columns that depend on who sent the email. */
 function senderFields(sender: Sender): Pick<EmailInput, "apiKeyId" | "apiKeyName" | "sentBy"> {
   if (sender.kind === "key") {
-    return { apiKeyId: sender.keyId, apiKeyName: sender.keyName, sentBy: null };
+    return { apiKeyId: sender.keyId, apiKeyName: sender.keyName, sentBy: sender.by ?? null };
   }
   if (sender.kind === "user") {
     return { apiKeyId: null, apiKeyName: null, sentBy: sender.email };

@@ -159,8 +159,12 @@ export function App(): ReactElement {
     <Shell place={place} onNavigate={go} email={boot.user.email}>
       <Suspense fallback={<ListSkeleton rows={4} />}>
         {place.kind === "templates" && <TemplatesScreen onNavigate={go} />}
-        {place.kind === "template-new" && <TemplateEditor key="new" id={null} onNavigate={go} />}
-        {place.kind === "template" && <TemplateEditor key={place.id} id={place.id} onNavigate={go} />}
+        {place.kind === "template-new" && (
+          <TemplateEditor key="new" id={null} email={boot.user.email} onNavigate={go} />
+        )}
+        {place.kind === "template" && (
+          <TemplateEditor key={place.id} id={place.id} email={boot.user.email} onNavigate={go} />
+        )}
         {place.kind === "emails" && <EmailsScreen onNavigate={go} />}
         {place.kind === "email" && <EmailScreen key={place.id} id={place.id} onNavigate={go} />}
         {place.kind === "images" && <ImagesScreen onNavigate={go} />}

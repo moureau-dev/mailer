@@ -1,4 +1,5 @@
 import { Elysia, t } from "elysia";
+import { getKey } from "@mailer/core/mail/keys";
 import { send } from "@mailer/core/mail/send";
 import {
   createTemplate,
@@ -8,7 +9,7 @@ import {
   updateTemplate,
 } from "@mailer/core/mail/templates";
 import { sampleValues } from "@mailer/core/rules/variables";
-import type { TemplateInput } from "@mailer/core/types";
+import type { Sender, TemplateInput } from "@mailer/core/types";
 import type { SessionContext } from "../../middlewares";
 import type { ServerDeps } from "../../types.ts";
 import { toVariables, variableSchema } from "./schemas.ts";
@@ -25,6 +26,8 @@ const templateInputSchema = t.Object({
 const testSendSchema = t.Optional(
   t.Object({
     variables: t.Optional(t.Record(t.String(), t.Unknown())),
+    /** Sends as this key: logged under it, and counted toward its limit. */
+    apiKeyId: t.Optional(t.String()),
   }),
 );
 
@@ -82,14 +85,27 @@ export function handlers({ deps, session }: { deps: ServerDeps; session: Session
       "/:id/test",
       async ({ params: { id }, body, user }) => {
         const template = getTemplate({ db: deps.db, id });
+        // The dashboard holds no key secrets. Sending as a key means what a
+        // key's own send means once it is verified: its row and its limit.
+        let sender: Sender = { kind: "user", email: user.email };
+        if (body?.apiKeyId !== undefined) {
+          const key = getKey({ db: deps.db, id: body.apiKeyId });
+          sender = { kind: "key", keyId: key.id, keyName: key.name, by: user.email };
+        }
         const email = await send({
-          deps: { db: deps.db, renderer: deps.renderer, transport: deps.transport, from: deps.from },
+          deps: {
+            db: deps.db,
+            renderer: deps.renderer,
+            transport: deps.transport,
+            from: deps.from,
+            limiter: deps.limiter,
+          },
           message: {
             to: user.email,
             template: template.slug,
             variables: body?.variables ?? sampleValues(template.variables),
           },
-          sender: { kind: "user", email: user.email },
+          sender,
         });
         return { email };
       },
