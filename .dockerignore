@@ -1,0 +1,13 @@
+node_modules
+data
+.env
+.env.*
+.git
+.github
+.work
+*.log
+*.sqlite
+# The image builds its own client and landing, so a stale host build is never copied in.
+dist
+.cache
+PLAN.md

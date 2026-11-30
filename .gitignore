@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tgz
+*.tsbuildinfo
+packages/client/src/generated.css
+
+# Local data and secrets
+data/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Compiled templates, written by the render worker
+.cache/
+
+# Editors and OS
+.DS_Store
+*.log

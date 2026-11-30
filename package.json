@@ -1,0 +1,17 @@
+{
+  "name": "mailer",
+  "version": "0.0.0",
+  "description": "Self-hosted transactional email: React Email templates, API keys and sending through your own SMTP relay.",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*"],
+  "scripts": {
+    "ui": "bun run --filter @mailer/client build && bun run --filter @mailer/landing build",
+    "serve": "bun run packages/server/src/index.ts serve",
+    "dev": "bun --watch packages/server/src/index.ts serve",
+    "mailer": "bun run packages/server/src/index.ts",
+    "build:sdk": "bun run --filter @moureau/mailer build",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p packages/client"
+  }
+}
