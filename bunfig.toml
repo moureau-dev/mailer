@@ -1,0 +1,3 @@
+[test]
+# Removes the temporary databases each test file made.
+preload = ["./packages/core/src/platform/db/testing.preload.ts"]

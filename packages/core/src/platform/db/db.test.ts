@@ -1,8 +1,8 @@
 import { Database } from "bun:sqlite";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, test } from "bun:test";
+import { dirname, join } from "node:path";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { Db, openDatabase } from "./db.ts";
 import { openTemporaryDatabase, temporaryDatabasePath } from "./testing.ts";
 
@@ -13,13 +13,48 @@ const applied = (path: string): string[] => {
   return rows.map((row) => row.filename);
 };
 
+const scratch: string[] = [];
+
+/** A fresh folder for one test, removed when this file is done. */
+function scratchFolder(prefix: string): string {
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  scratch.push(folder);
+  return folder;
+}
+
+afterAll(() => {
+  for (const folder of scratch) rmSync(folder, { recursive: true, force: true });
+});
+
+describe("temporary databases", () => {
+  test("their folders are removed when the process that made them ends", async () => {
+    const script = `
+      import { openTemporaryDatabase } from ${JSON.stringify(join(import.meta.dir, "testing.ts"))};
+      const first = openTemporaryDatabase();
+      const second = openTemporaryDatabase();
+      first.db.run("CREATE TABLE written (id INTEGER)");
+      console.log(JSON.stringify([first.path, second.path]));
+    `;
+    const child = Bun.spawn(["bun", "-e", script], { stdout: "pipe", stderr: "pipe" });
+    const output = await new Response(child.stdout).text();
+    expect(await child.exited).toBe(0);
+
+    const paths: unknown = JSON.parse(output.trim().split("\n").at(-1) ?? "[]");
+    if (!Array.isArray(paths) || paths.length !== 2) throw new Error(`unexpected output: ${output}`);
+    for (const path of paths) {
+      expect(typeof path).toBe("string");
+      expect(existsSync(dirname(String(path)))).toBe(false);
+    }
+  });
+});
+
 describe("opening the database", () => {
   afterEach(() => {
     delete process.env.MIGRATIONS_DIR;
   });
 
   test("creates the folder and applies the shipped migrations", () => {
-    const path = join(mkdtempSync(join(tmpdir(), "mailer-open-")), "nested", "deeper", "mailer.sqlite");
+    const path = join(scratchFolder("mailer-open-"), "nested", "deeper", "mailer.sqlite");
     new Db(path).close();
     expect(applied(path)).toEqual(["001_initial.up.sql", "002_images.up.sql"]);
   });
@@ -32,7 +67,7 @@ describe("opening the database", () => {
   });
 
   test("applies migrations in filename order and picks up new ones on the next start", () => {
-    const dir = mkdtempSync(join(tmpdir(), "mailer-migrations-"));
+    const dir = scratchFolder("mailer-migrations-");
     process.env.MIGRATIONS_DIR = dir;
     // Written out of order: the second one only works once the first has run.
     writeFileSync(join(dir, "002_add.up.sql"), "ALTER TABLE things ADD COLUMN note TEXT;");
@@ -47,7 +82,7 @@ describe("opening the database", () => {
   });
 
   test("a migration that fails leaves nothing behind and is not recorded", () => {
-    const dir = mkdtempSync(join(tmpdir(), "mailer-migrations-"));
+    const dir = scratchFolder("mailer-migrations-");
     process.env.MIGRATIONS_DIR = dir;
     writeFileSync(
       join(dir, "001_broken.up.sql"),
@@ -69,7 +104,7 @@ describe("opening the database", () => {
   });
 
   test("ignores files that are not up migrations", () => {
-    const dir = mkdtempSync(join(tmpdir(), "mailer-migrations-"));
+    const dir = scratchFolder("mailer-migrations-");
     process.env.MIGRATIONS_DIR = dir;
     mkdirSync(join(dir, "notes"));
     writeFileSync(join(dir, "001_first.up.sql"), "CREATE TABLE things (id TEXT PRIMARY KEY);");

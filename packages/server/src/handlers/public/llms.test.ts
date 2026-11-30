@@ -1,12 +1,19 @@
-import { describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { call, mount, testDeps } from "../../testing.ts";
 import { handlers } from "./llms.ts";
 
+const directories: string[] = [];
+
+afterAll(() => {
+  for (const directory of directories) rmSync(directory, { recursive: true, force: true });
+});
+
 function setup(text: string | null) {
   const directory = mkdtempSync(join(tmpdir(), "mailer-llms-"));
+  directories.push(directory);
   const path = join(directory, "llms.txt");
   if (text !== null) writeFileSync(path, text);
   const deps = testDeps({ paths: { landing: "", client: "", llms: path } });
