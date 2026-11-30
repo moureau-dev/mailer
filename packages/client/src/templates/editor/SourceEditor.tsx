@@ -51,7 +51,9 @@ export function SourceEditor(props: {
       }`}
       style={{ fontSize: wide ? "14px" : "16px" }}
     >
+      {/* The library wraps the editor in a div of its own. It has to fill this box too, or the editor grows with its content and is clipped instead of scrolling. */}
       <CodeMirror
+        className="h-full"
         value={value}
         height="100%"
         theme="none"

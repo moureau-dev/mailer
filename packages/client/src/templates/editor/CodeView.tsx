@@ -41,6 +41,7 @@ export function CodeView(props: {
   return (
     <div className="h-full overflow-hidden bg-surface-1 text-base md:text-sm">
       <CodeMirror
+        className="h-full"
         value={code}
         height="100%"
         theme="none"
