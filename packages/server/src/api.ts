@@ -1,0 +1,6 @@
+/**
+ * The types the client and the SDK import, and nothing else. Both take it with
+ * `import type`, so none of the server reaches their bundles.
+ */
+export type { App } from "./app.ts";
+export type { ErrorBody } from "./middlewares";
