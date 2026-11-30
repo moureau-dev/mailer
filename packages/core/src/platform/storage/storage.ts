@@ -86,12 +86,15 @@ export function baseboxStorage({
         return null;
       }
 
+      // A GET whose body is never read: Basebox's CDN leaves the length out of
+      // its answer to a HEAD, and the length is what says how large the file is.
       let response: Response;
       try {
-        response = await look(url, { method: "HEAD" });
+        response = await look(url, { method: "GET" });
       } catch {
         return null;
       }
+      await response.body?.cancel().catch(() => undefined);
       if (!response.ok) return null;
 
       const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? "";

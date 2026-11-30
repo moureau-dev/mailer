@@ -12,6 +12,8 @@ Exports:
 - `StoredObject` - the MIME type and size storage reports for a file.
 - `Storage` - `requestUpload`, `stat` and `remove`.
 - `baseboxStorage({ publicKey, baseUrl?, fetch? })` - storage on Basebox's CDN.
+  `stat` asks for the file with a GET and drops the body unread, because the
+  CDN answers a HEAD without the file's length.
 - `MemoryStorage` - storage in memory, with `put` to play the browser's part.
 
 ```ts

@@ -114,17 +114,31 @@ describe("baseboxStorage stat", () => {
     expect(await storage.stat("https://cdn.example.com/logo.png")).toBeNull();
   });
 
-  test("sends a HEAD to exactly the url it is given", async () => {
-    const { fetch, calls } = recordingFetch(
-      () => new Response(null, { headers: { "content-type": "image/png" } }),
+  test("sends a GET to exactly the url it is given, and drops the body without reading it", async () => {
+    let pulled = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          pulled += 1;
+          controller.enqueue(new Uint8Array(1024));
+        },
+        cancel() {
+          cancelled = true;
+        },
+      },
+      { highWaterMark: 0 },
     );
+    const { fetch, calls } = recordingFetch(() => new Response(body, { headers: { "content-type": "image/png" } }));
     const storage = baseboxStorage({ publicKey, fetch });
 
     await storage.stat("https://cdn.example.com/folder/logo.png?version=2");
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.input).toBe("https://cdn.example.com/folder/logo.png?version=2");
-    expect(calls[0]?.init?.method).toBe("HEAD");
+    expect(calls[0]?.init?.method).toBe("GET");
+    expect(cancelled).toBe(true);
+    expect(pulled).toBe(0);
   });
 });
 
