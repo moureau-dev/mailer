@@ -8,16 +8,10 @@ import {
   updateTemplate,
 } from "@mailer/core/mail/templates";
 import { sampleValues } from "@mailer/core/rules/variables";
-import type { TemplateInput, TemplateVariable } from "@mailer/core/types";
+import type { TemplateInput } from "@mailer/core/types";
 import type { SessionContext } from "../../middlewares";
 import type { ServerDeps } from "../../types.ts";
-
-const variableSchema = t.Object({
-  name: t.String(),
-  type: t.Union([t.Literal("string"), t.Literal("number"), t.Literal("boolean"), t.Literal("json")]),
-  required: t.Boolean(),
-  sample: t.Optional(t.Unknown()),
-});
+import { toVariables, variableSchema } from "./schemas.ts";
 
 const templateInputSchema = t.Object({
   slug: t.String(),
@@ -37,19 +31,13 @@ const testSendSchema = t.Optional(
 type TemplateBody = typeof templateInputSchema.static;
 
 function toTemplateInput(body: TemplateBody): TemplateInput {
-  const variables: TemplateVariable[] = body.variables.map((variable) => ({
-    name: variable.name,
-    type: variable.type,
-    required: variable.required,
-    sample: variable.sample,
-  }));
   return {
     slug: body.slug,
     name: body.name,
     subject: body.subject,
     ...(body.fromAddress === undefined ? {} : { fromAddress: body.fromAddress }),
     source: body.source,
-    variables,
+    variables: toVariables(body.variables),
   };
 }
 

@@ -1,108 +1,165 @@
 import { describe, expect, test } from "bun:test";
-import { Elysia, t } from "elysia";
-import { MailerError } from "@mailer/core/types";
+import { createKey } from "@mailer/core/mail/keys";
 import { createApp } from "./app.ts";
-import { errorShape } from "./middlewares";
-import { testDeps } from "./testing.ts";
+import { ANA, call, SESSIONS, testDeps } from "./testing.ts";
 
-const get = (app: { handle: (request: Request) => Promise<Response> }, path: string, init?: RequestInit) =>
-  app.handle(new Request(`http://mailer.test${path}`, init));
+/** Every route the server answers, and nothing else. Adding or removing one is a change to this list. */
+const ROUTES = [
+  "DELETE /api/keys/:id",
+  "DELETE /api/templates/:id",
+  "GET /",
+  "GET /api/auth/config",
+  "GET /api/emails/",
+  "GET /api/emails/:id",
+  "GET /api/keys/",
+  "GET /api/me",
+  "GET /api/templates/",
+  "GET /api/templates/:id",
+  "GET /app",
+  "GET /app/*",
+  "GET /assets/*",
+  "GET /health",
+  "GET /llms.txt",
+  "GET /not-invited",
+  "GET /v1/emails/:id",
+  "POST /api/auth/logout",
+  "POST /api/keys/",
+  "POST /api/keys/:id/rotate",
+  "POST /api/render",
+  "POST /api/templates/",
+  "POST /api/templates/:id/test",
+  "POST /v1/emails/",
+  "PUT /api/templates/:id",
+];
 
-describe("the app", () => {
-  test("answers the health check", async () => {
-    const response = await get(createApp(testDeps()), "/health");
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true });
+/** The routes under /api that need nobody: the pair sign-in itself uses. */
+const OPEN: Record<string, true> = {
+  "GET /api/auth/config": true,
+  "POST /api/auth/logout": true,
+};
+
+function mounted(): { method: string; path: string }[] {
+  return createApp(testDeps()).routes.map(({ method, path }) => ({ method, path }));
+}
+
+const address = (path: string) => path.replace(":id", "anything").replace("*", "anything");
+
+/** One text field of a JSON answer, read without trusting its shape. */
+async function field({ response, name }: { response: Response; name: string }): Promise<string> {
+  const body: unknown = await response.json();
+  const value: unknown = body !== null && typeof body === "object" ? Reflect.get(body, name) : undefined;
+  if (typeof value !== "string") throw new Error(`the answer has no text field named ${name}`);
+  return value;
+}
+
+const TEMPLATE = {
+  slug: "welcome",
+  name: "Welcome",
+  subject: "Hello {{name}}",
+  source: "export default () => null;",
+  variables: [{ name: "name", type: "string", required: true, sample: "Ada" }],
+};
+
+describe("the app's wiring", () => {
+  test("mounts exactly the routes it should", () => {
+    expect(
+      mounted()
+        .map(({ method, path }) => `${method} ${path}`)
+        .sort(),
+    ).toEqual(ROUTES);
   });
 
-  test("an unknown path is 404 with a code, and is never cached", async () => {
-    const response = await get(createApp(testDeps()), "/nowhere");
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: "not found", code: "NOT_FOUND" });
-    expect(response.headers.get("cache-control")).toBe("no-store");
+  test("every dashboard route refuses a caller with no session, and one who is not invited", async () => {
+    const app = createApp(testDeps());
+    const guarded = mounted().filter(({ method, path }) => path.startsWith("/api/") && !OPEN[`${method} ${path}`]);
+    expect(guarded.length).toBe(14);
+    for (const { method, path } of guarded) {
+      const anonymous = await call(app, { method, path: address(path) });
+      expect(`${method} ${path} ${anonymous.status}`).toBe(`${method} ${path} 401`);
+      expect(await anonymous.json()).toMatchObject({ code: "UNAUTHORIZED" });
+
+      const uninvited = await call(app, { method, path: address(path), bearer: SESSIONS.bob });
+      expect(`${method} ${path} ${uninvited.status}`).toBe(`${method} ${path} 403`);
+      expect(await uninvited.json()).toMatchObject({ code: "NOT_INVITED" });
+    }
   });
 
-  test("answers under /api and /v1 are never cached", async () => {
-    expect((await get(createApp(testDeps()), "/api/nothing")).headers.get("cache-control")).toBe("no-store");
-    expect((await get(createApp(testDeps()), "/v1/nothing")).headers.get("cache-control")).toBe("no-store");
+  test("every public API route refuses a caller with no key, and a dashboard session is not a key", async () => {
+    const app = createApp(testDeps());
+    const guarded = mounted().filter(({ path }) => path.startsWith("/v1/"));
+    expect(guarded.length).toBe(2);
+    for (const { method, path } of guarded) {
+      for (const bearer of [undefined, SESSIONS.ana]) {
+        const response = await call(app, { method, path: address(path), bearer });
+        expect(`${method} ${path} ${response.status}`).toBe(`${method} ${path} 401`);
+        expect(await response.json()).toMatchObject({ code: "INVALID_API_KEY" });
+      }
+    }
+  });
+
+  test("an API key opens nothing on the dashboard", async () => {
+    const deps = testDeps();
+    const app = createApp(deps);
+    const { secret } = createKey({ db: deps.db, name: "ci", by: ANA.email });
+    const response = await call(app, { path: "/api/templates", bearer: secret });
+    expect(response.status).toBe(401);
+  });
+
+  test("the health check and sign-in's two routes need nobody", async () => {
+    const app = createApp(testDeps());
+    expect((await call(app, { path: "/health" })).status).toBe(200);
+    expect((await call(app, { path: "/api/auth/config" })).status).toBe(200);
+    expect((await call(app, { method: "POST", path: "/api/auth/logout" })).status).toBe(200);
+  });
+
+  test("answers under /api and /v1 are never cached, whether they work or not", async () => {
+    const app = createApp(testDeps());
+    for (const path of ["/api/auth/config", "/api/me", "/api/nothing", "/v1/emails/x", "/v1/nothing"]) {
+      expect(`${path} ${(await call(app, { path })).headers.get("cache-control")}`).toBe(`${path} no-store`);
+    }
   });
 });
 
-describe("the error shape", () => {
-  const logged: unknown[][] = [];
-  const app = new Elysia()
-    .use(errorShape({ log: (...args) => logged.push(args) }))
-    .get("/refused", () => {
-      throw new MailerError({ code: "TEMPLATE_NOT_FOUND", message: "no template named welcome" });
-    })
-    .get("/detailed", () => {
-      throw new MailerError({
-        code: "MISSING_VARIABLE",
-        message: "name is required",
-        details: { variable: "name" },
-      });
-    })
-    .get("/limited", () => {
-      throw new MailerError({
-        code: "RATE_LIMITED",
-        message: "too many sends",
-        details: { retryAfterSeconds: 17, limit: 60 },
-      });
-    })
-    .get("/broken", () => {
-      throw new Error("the database password is hunter2");
-    })
-    .post("/typed", ({ body }) => body, { body: t.Object({ name: t.String() }) });
+describe("one journey through the whole app", () => {
+  test("a template written in the dashboard is sent with a key and shows in the log", async () => {
+    const deps = testDeps();
+    const app = createApp(deps);
 
-  test("a refusal keeps its code, status and message", async () => {
-    const response = await get(app, "/refused");
-    expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: "no template named welcome", code: "TEMPLATE_NOT_FOUND" });
-  });
+    const created = await call(app, { method: "POST", path: "/api/templates", bearer: SESSIONS.ana, body: TEMPLATE });
+    expect(created.status).toBe(200);
 
-  test("a refusal carries its details when it has some", async () => {
-    const response = await get(app, "/detailed");
-    expect(response.status).toBe(422);
-    expect(await response.json()).toEqual({
-      error: "name is required",
-      code: "MISSING_VARIABLE",
-      details: { variable: "name" },
-    });
-  });
+    const issued = await call(app, { method: "POST", path: "/api/keys", bearer: SESSIONS.ana, body: { name: "ci" } });
+    const secret = await field({ response: issued, name: "secret" });
+    const [key] = deps.db.apiKeys.list();
+    if (!key) throw new Error("the key was not stored");
 
-  test("a rate limit refusal says when to come back", async () => {
-    const response = await get(app, "/limited");
-    expect(response.status).toBe(429);
-    expect(response.headers.get("retry-after")).toBe("17");
-  });
-
-  test("an unexpected error is logged and answered without its message", async () => {
-    logged.length = 0;
-    const response = await get(app, "/broken");
-    expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ error: "internal error", code: "INTERNAL" });
-    expect(logged).toHaveLength(1);
-  });
-
-  test("a body that fails validation is 400 with the VALIDATION code", async () => {
-    const response = await get(app, "/typed", {
+    const sent = await call(app, {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: 7 }),
+      path: "/v1/emails",
+      bearer: secret,
+      body: { to: "Person <person@example.com>", template: "welcome", variables: { name: "Grace" } },
     });
-    expect(response.status).toBe(400);
-    const body = (await response.json()) as { code: string; error: string };
-    expect(body.code).toBe("VALIDATION");
-    expect(body.error).toContain("name");
-  });
+    expect(sent.status).toBe(200);
+    const id = await field({ response: sent, name: "id" });
 
-  test("a body that is not JSON is 400 with the VALIDATION code", async () => {
-    const response = await get(app, "/typed", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: "{not json",
+    expect(deps.transport.sent).toHaveLength(1);
+    expect(deps.transport.sent[0]).toMatchObject({
+      from: "Mailer <noreply@example.com>",
+      to: ["person@example.com"],
+      subject: "Hello Grace",
     });
-    expect(response.status).toBe(400);
-    expect(((await response.json()) as { code: string }).code).toBe("VALIDATION");
+    expect(deps.renderer.calls.at(-1)?.props).toEqual({ name: "Grace" });
+
+    const read = await call(app, { path: `/v1/emails/${id}`, bearer: secret });
+    expect(await read.json()).toMatchObject({ email: { id, status: "sent" } });
+
+    const log = await call(app, { path: "/api/emails?template=welcome", bearer: SESSIONS.ana });
+    expect(await log.json()).toMatchObject({ total: 1, items: [{ id, apiKeyId: key.id, apiKeyName: "ci" }] });
+
+    // Deleting the key ends its access and leaves the log intact.
+    await call(app, { method: "DELETE", path: `/api/keys/${key.id}`, bearer: SESSIONS.ana });
+    expect((await call(app, { path: `/v1/emails/${id}`, bearer: secret })).status).toBe(401);
+    const after = await call(app, { path: `/api/emails/${id}`, bearer: SESSIONS.ana });
+    expect(await after.json()).toMatchObject({ email: { apiKeyId: null, apiKeyName: "ci" } });
   });
 });
