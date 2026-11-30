@@ -1,0 +1,13 @@
+{
+  "name": "@mailer/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/index.ts serve"
+  },
+  "dependencies": {
+    "@mailer/core": "workspace:*",
+    "elysia": "^1.4.32"
+  }
+}
