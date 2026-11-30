@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@mailer/api": ["../server/src/api.ts"],
+      "@mailer/core/*": ["../core/src/*"]
+    }
+  },
+  "include": ["src", "scripts", "../core/src/**/*.d.ts"]
+}

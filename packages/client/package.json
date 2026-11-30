@@ -3,6 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "scripts": {
+    "css": "bunx tailwindcss -i src/styles.css -o src/generated.css",
+    "build": "bun run css && rm -rf dist && bun build index.html --outdir dist --target browser --minify --splitting --public-path /app/assets/ --define process.env.NODE_ENV='\"production\"' && bun run scripts/copyAssets.ts"
+  },
   "dependencies": {
     "@codemirror/lang-html": "^6.4.12",
     "@codemirror/lang-javascript": "^6.2.5",
