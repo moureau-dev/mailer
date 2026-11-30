@@ -1,12 +1,12 @@
 import { Elysia } from "elysia";
-import { Public } from "./handlers";
-import { errorShape } from "./middlewares";
+import { Private, Public, V1 } from "./handlers";
+import { apiKeyContext, errorShape, sessionContext } from "./middlewares";
 import type { ServerDeps } from "./types.ts";
 
 /**
- * The mailer's HTTP server: the JSON API, the landing, the client and
- * `/llms.txt`. Every error leaves as `{ error, code }`, and nothing under `/api`
- * or `/v1` is cached.
+ * The mailer's HTTP server: the dashboard's API under `/api`, the public API
+ * under `/v1`, the landing, the client and `/llms.txt`. Every error leaves as
+ * `{ error, code }`, and nothing under `/api` or `/v1` is cached.
  */
 export function createApp(deps: ServerDeps) {
   return new Elysia()
@@ -17,7 +17,9 @@ export function createApp(deps: ServerDeps) {
       }
     })
     .use(errorShape())
-    .use(Public.handlers(deps));
+    .use(Public.handlers(deps))
+    .use(Private.handlers({ deps, session: sessionContext(deps) }))
+    .use(V1.handlers({ deps, apiKey: apiKeyContext(deps) }));
 }
 
 /** The type the client and the SDK build their typed requests from. */

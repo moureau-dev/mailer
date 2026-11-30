@@ -4,3 +4,20 @@
  */
 export type { App } from "./app.ts";
 export type { ErrorBody } from "./middlewares";
+export type {
+  ApiKey,
+  Email,
+  EmailStatus,
+  ErrorCode,
+  ErrorDetails,
+  Page,
+  Recipients,
+  Rendered,
+  SendMessage,
+  Template,
+  TemplateInput,
+  TemplateSummary,
+  TemplateVariable,
+  VariableType,
+  VariableValues,
+} from "@mailer/core/types";
