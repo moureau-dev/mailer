@@ -105,7 +105,7 @@ export function KeysScreen(): ReactElement {
       title="API keys"
       help="A key lets your code send through this instance. Keep it on your server and out of the browser."
     >
-      <form onSubmit={create} className="flex flex-col gap-3 border border-border bg-surface-1 p-4 md:flex-row md:items-end">
+      <form onSubmit={create} className="flex flex-col gap-3 border border-border bg-surface-1 p-4 md:flex-row md:items-start">
         <div className="min-w-0 flex-1">
           <Field
             label="Name"
@@ -129,7 +129,7 @@ export function KeysScreen(): ReactElement {
             )}
           </Field>
         </div>
-        <Action type="submit" busy={creating} disabled={creating} size="full" className="md:w-auto">
+        <Action type="submit" busy={creating} disabled={creating} size="full" className="md:mt-[26px] md:min-h-12 md:w-auto">
           Create key
         </Action>
       </form>

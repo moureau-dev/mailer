@@ -37,11 +37,11 @@
   --warning: oklch(0.62 0.15 70);
   --destructive: oklch(0.55 0.21 40);
   --syntax-link: oklch(0.52 0.14 235);
-  --syntax-monospace: oklch(0.52 0.14 310);
+  --syntax-monospace: oklch(0.5 0.13 290);
   --syntax-property: oklch(0.5 0.12 85);
   --syntax-string: oklch(0.45 0.12 155);
   --syntax-number: oklch(0.5 0.14 285);
-  --syntax-keyword: oklch(0.52 0.16 345);
+  --syntax-keyword: oklch(0.5 0.16 255);
 
   --card: var(--surface-1);
   --card-foreground: var(--foreground);
@@ -82,11 +82,11 @@
   --warning: oklch(0.8 0.15 78);
   --destructive: oklch(0.68 0.21 40);
   --syntax-link: oklch(0.78 0.12 235);
-  --syntax-monospace: oklch(0.8 0.1 310);
+  --syntax-monospace: oklch(0.8 0.1 290);
   --syntax-property: oklch(0.82 0.12 85);
   --syntax-string: oklch(0.8 0.13 155);
   --syntax-number: oklch(0.8 0.12 285);
-  --syntax-keyword: oklch(0.78 0.15 345);
+  --syntax-keyword: oklch(0.78 0.13 250);
 
   --card: var(--surface-1);
   --card-foreground: var(--foreground);
