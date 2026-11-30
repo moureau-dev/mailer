@@ -1,0 +1,248 @@
+@import "tailwindcss" source(none);
+@source "./pages";
+
+@font-face {
+  font-family: "Geist";
+  src: url("#geist-sans") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  src: url("#geist-mono") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* The public pages are dark in every theme: ink, paper, muted and rule colours of their own. */
+:root {
+  color-scheme: dark;
+  --background: #080808;
+  --foreground: oklch(0.94 0.008 96);
+  --muted-foreground: oklch(0.69 0.012 148);
+  --border: oklch(0.31 0.012 148);
+  --brand: #5ba4ff;
+  --brand-foreground: #080808;
+  --brand-muted: rgb(91 164 255 / 12%);
+  --ring: var(--brand);
+  --landing-gutter: clamp(20px, 5vw, 76px);
+  --landing-content: min(1200px, 100vw - 2 * var(--landing-gutter));
+}
+
+@theme inline {
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-synthesis-weight: none;
+  }
+  ::selection {
+    background: var(--brand-muted);
+    color: var(--foreground);
+  }
+}
+
+@layer components {
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .landing-frame {
+    width: min(1200px, 100% - 2 * var(--landing-gutter));
+    margin-inline: auto;
+  }
+
+  .landing-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    min-height: 60px;
+  }
+  @media (min-width: 768px) {
+    .landing-bar {
+      min-height: 72px;
+      padding-block: 12px;
+    }
+  }
+
+  .landing-label {
+    @apply font-mono text-[11px] uppercase;
+    font-weight: 580;
+    letter-spacing: 0.1em;
+    line-height: 1.25;
+  }
+
+  .landing-title {
+    @apply font-sans;
+    font-size: clamp(28px, 7.7vw, 36px);
+    font-weight: 200;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    max-width: 540px;
+    text-wrap: balance;
+  }
+  @media (min-width: 768px) {
+    .landing-title {
+      font-size: clamp(28px, 2.4vw, 40px);
+    }
+  }
+
+  .landing-help {
+    @apply font-sans text-base text-muted-foreground;
+    line-height: 1.5;
+    max-width: 460px;
+  }
+
+  @media (min-width: 768px) {
+    .landing-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: calc(47vh + min(0.29 * var(--landing-content), 27.5vh) - 12px) auto 1fr;
+      gap: 24px 48px;
+    }
+  }
+
+  .landing-group-title {
+    @apply font-sans;
+    font-size: clamp(28px, 2.4vw, 40px);
+    font-weight: 200;
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+  }
+
+  .landing-row {
+    @apply grid items-center border-b border-border py-5;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 6px;
+    min-height: 104px;
+  }
+  @media (min-width: 768px) {
+    .landing-row {
+      grid-template-columns: 48px minmax(0, 16rem) minmax(0, 1fr);
+      column-gap: 24px;
+    }
+  }
+
+  .landing-mark {
+    @apply flex size-12 items-center justify-center border border-border font-mono text-[11px] text-brand tabular-nums;
+    font-weight: 580;
+    letter-spacing: 0.1em;
+  }
+
+  .landing-code {
+    padding: 20px;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--foreground) 4%, var(--background));
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.7;
+    tab-size: 2;
+    color: var(--foreground);
+  }
+
+  .landing-action {
+    @apply relative inline-flex font-mono text-[11px] uppercase select-none;
+    min-height: 48px;
+    font-weight: 620;
+    letter-spacing: 0.12em;
+    line-height: 1.25;
+    border: 1px solid var(--brand);
+    background: var(--brand);
+    color: var(--brand-foreground);
+    transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .landing-action:active {
+    transform: scale(0.97);
+  }
+  .landing-action[data-tone="outline"] {
+    background: var(--background);
+    border-color: color-mix(in srgb, var(--foreground) 16%, transparent);
+    color: var(--muted-foreground);
+  }
+  .landing-action-face {
+    @apply flex w-full items-center justify-between;
+    gap: 16px;
+    padding: 12px 18px;
+  }
+  .landing-action-wipe {
+    position: absolute;
+    inset: -1px;
+    background: var(--foreground);
+    color: var(--background);
+    clip-path: polygon(-1% 0%, -1% 0%, -100% 100%, -1% 100%);
+    transition: clip-path 0.4s cubic-bezier(0.25, 0, 0, 1);
+  }
+  @media (hover: hover) {
+    .landing-action:hover .landing-action-wipe {
+      clip-path: polygon(0% 0%, 200% 0%, 100% 100%, 0% 100%);
+    }
+  }
+  .landing-action:focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 3px;
+  }
+
+  /* The header, the title, the text and the action come in one after another, 40 ms apart. */
+  .landing-enter {
+    animation: landing-enter 0.2s cubic-bezier(0.25, 0.1, 0.35, 1) both;
+  }
+  .landing-enter[data-enter="1"] {
+    animation-delay: 40ms;
+  }
+  .landing-enter[data-enter="2"] {
+    animation-delay: 80ms;
+  }
+  .landing-enter[data-enter="3"] {
+    animation-delay: 120ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .landing-action-wipe,
+    .landing-action {
+      transition: none;
+    }
+    .landing-action:active {
+      transform: none;
+    }
+    .landing-enter {
+      animation-name: landing-fade;
+    }
+  }
+}
+
+@keyframes landing-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes landing-fade {
+  from {
+    opacity: 0;
+  }
+}
