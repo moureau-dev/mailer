@@ -166,6 +166,101 @@ describe("a template that never returns", () => {
   });
 });
 
+/** A Tailwind template whose one paragraph carries the given classes. */
+function tailwind(classes: string): string {
+  return `
+import { Body, Head, Html, Tailwind, Text } from "react-email";
+
+export default function Styled({ name }: { name: string }) {
+  return (
+    <Html>
+      <Head />
+      <Tailwind config={{}}>
+        <Body>
+          <Text className="${classes}">Hello {name}</Text>
+        </Body>
+      </Tailwind>
+    </Html>
+  );
+}
+`;
+}
+
+describe("a render that fails", () => {
+  test("a bad Tailwind class is refused, and does not break the templates rendered after it", async () => {
+    const one = renderer();
+    const good = await one.render({ source: tailwind("text-[#8898aa] p-3"), props: { name: "Ada" } });
+    expect(good.html).toContain("color:rgb(136,152,170)");
+
+    const { code } = await refusal(one.render({ source: tailwind("bg-[#] p-3"), props: { name: "Ada" } }));
+    expect(code).toBe("RENDER_FAILED");
+
+    // Tailwind keeps every class it was shown. Without a fresh worker, these two would fail as well.
+    const same = await one.render({ source: tailwind("text-[#8898aa] p-3"), props: { name: "Bob" } });
+    expect(same.html).toContain("color:rgb(136,152,170)");
+    const fixed = await one.render({ source: tailwind("bg-[#5F51E8] p-3"), props: { name: "Ada" } });
+    expect(fixed.html).toContain("background-color:rgb(95,81,232)");
+  });
+
+  test("the refusal names the class that is not a whole colour", async () => {
+    const one = renderer();
+    const { message } = await refusal(
+      one.render({ source: tailwind("text-[16px] bg-[#] p-3"), props: { name: "Ada" } }),
+    );
+    expect(message).toContain("`bg-[#]`");
+    expect(message).not.toContain("text-[16px]");
+  });
+
+  test("a failure while rendering costs the worker, and one while loading does not", async () => {
+    const one = renderer();
+    await one.render({ source: WELCOME, props: { name: "Ada" } });
+    expect(one.generation).toBe(1);
+
+    await refusal(one.render({ source: `export default function Broken( {`, props: {} }));
+    await refusal(one.render({ source: `export default 7;`, props: {} }));
+    await one.render({ source: WELCOME, props: { name: "Ada" } });
+    expect(one.generation).toBe(1);
+
+    await refusal(
+      one.render({ source: `export default function Throws() { throw new Error("no lines"); }`, props: {} }),
+    );
+    await one.render({ source: WELCOME, props: { name: "Ada" } });
+    expect(one.generation).toBe(2);
+  });
+});
+
+describe("a renderer with a standby", () => {
+  test("starts a worker before the first render and keeps a second one loaded", async () => {
+    const ready = renderer({ standby: true });
+    expect(ready.generation).toBe(1);
+
+    const { text } = await ready.render({ source: WELCOME, props: { name: "Ada" } });
+    expect(text).toContain("ADA");
+    expect(ready.generation).toBe(2);
+  });
+
+  test("a failed render is followed at once by the spare, and a new spare is started", async () => {
+    const ready = renderer({ standby: true });
+    await ready.render({ source: WELCOME, props: { name: "Ada" } });
+    expect(ready.generation).toBe(2);
+
+    await refusal(ready.render({ source: tailwind("bg-[#]"), props: { name: "Ada" } }));
+    const after = await ready.render({ source: tailwind("bg-[#5F51E8]"), props: { name: "Ada" } });
+    expect(after.html).toContain("background-color:rgb(95,81,232)");
+    // The spare took over, and a third worker was started to stand by.
+    expect(ready.generation).toBe(3);
+  });
+
+  test("a closed one refuses to render and starts no worker", async () => {
+    const ready = renderer({ standby: true });
+    await ready.render({ source: WELCOME, props: { name: "Ada" } });
+    const before = ready.generation;
+    ready.close();
+    expect(ready.render({ source: WELCOME, props: { name: "Ada" } })).rejects.toThrow("closed");
+    expect(ready.generation).toBe(before);
+  });
+});
+
 describe("the worker and its cache", () => {
   test("a source is written once however often it is rendered", async () => {
     const cacheDir = freshCacheDir();

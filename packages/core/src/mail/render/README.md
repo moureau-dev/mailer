@@ -12,6 +12,17 @@ renders its default export with React Email.
 - A source that does not compile, has no default export, or throws while
   rendering is a `RENDER_FAILED` refusal carrying the message, without the cache
   path in it.
+- A worker that failed while rendering is replaced. What a template imports
+  keeps state between renders, and a failure can leave it broken: React Email
+  keeps one Tailwind compiler per config, the compiler keeps every class it was
+  shown, and a class such as `bg-[#]` makes its stylesheet unparsable from then
+  on, for every template. A source that only failed to load rendered nothing,
+  and keeps its worker.
+- A failure with such a class in the source names it, since the parser's own
+  message does not (`hints.ts`).
+- With `standby: true` a worker starts with the renderer and a second one waits
+  loaded, so the first render and a replacement do not wait for one to load. A
+  server asks for it; a script that renders once does not.
 - Renders run one at a time, so a template that hangs costs nobody else their
   render.
 - A worker keeps every module it imported. It is replaced after it has compiled

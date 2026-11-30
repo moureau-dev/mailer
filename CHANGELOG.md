@@ -23,7 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `[TEST] `.
 - **Render worker** — templates are compiled and rendered in a worker thread. A
   render that outlasts five seconds ends with its worker replaced, and a worker
-  is recycled after 200 distinct sources.
+  is recycled after 200 distinct sources. A render that fails takes its worker
+  with it, so one template's mistake cannot break the next render, and the
+  server keeps a second worker loaded to take over at once. A Tailwind colour
+  class that is not a whole hex value is named in the error.
 - **API keys** — created, rotated and deleted in the dashboard or with
   `mailer keys`. A key is shown once and stored as a SHA-256 hash; rotation
   replaces the secret at once.

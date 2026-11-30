@@ -64,7 +64,8 @@ export function buildDeps({ config }: { config: Config }): ServerDeps {
   return {
     db,
     auth: new Auth({ db, verify, allowedEmails: config.allowedEmails }),
-    renderer: createRenderer(),
+    // Loaded before the first request, with a second one ready to replace it.
+    renderer: createRenderer({ standby: true }),
     transport: createTransport(smtp),
     storage: baseboxStorage({ publicKey: basebox.publicKey, baseUrl: basebox.baseUrl }),
     limiter: new RateLimiter({ limit: config.rateLimitPerMinute }),

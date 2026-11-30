@@ -18,18 +18,30 @@ function messageOf(error: unknown): string {
 }
 
 async function handle(request: RenderRequest): Promise<RenderResponse> {
+  let component: ComponentType<Record<string, unknown>>;
   try {
     // The path is a template written at runtime, so there is nothing to import statically.
     const module = (await import(request.file)) as { default?: unknown };
     if (typeof module.default !== "function") {
-      return { id: request.id, ok: false, message: "the template has no default export that is a component" };
+      return {
+        id: request.id,
+        ok: false,
+        stage: "load",
+        message: "the template has no default export that is a component",
+      };
     }
-    const element = createElement(module.default as ComponentType<Record<string, unknown>>, request.props);
+    component = module.default as ComponentType<Record<string, unknown>>;
+  } catch (error) {
+    return { id: request.id, ok: false, stage: "load", message: messageOf(error) };
+  }
+
+  try {
+    const element = createElement(component, request.props);
     const html = await render(element);
     const text = await render(element, { plainText: true });
     return { id: request.id, ok: true, html, text };
   } catch (error) {
-    return { id: request.id, ok: false, message: messageOf(error) };
+    return { id: request.id, ok: false, stage: "render", message: messageOf(error) };
   }
 }
 

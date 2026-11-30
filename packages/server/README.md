@@ -96,7 +96,7 @@ A missing file under `/assets`, `/app/assets` or `/app/fonts` is a 404. A path s
 
 ## Startup
 
-`buildDeps` builds the database, sign-in, the render worker, the relay transport, the gallery's storage and the rate limiter. It refuses a configuration with no `basebox`, `from` or `smtp` section, a `MAILER_DEFAULT_FROM` that is not on a `MAILER_FROM_DOMAINS` domain, and a `BB_ANON_KEY` the Basebox SDK cannot decode; each refusal is a `ConfigError` that names the variable.
+`buildDeps` builds the database, sign-in, the render worker, the relay transport, the gallery's storage and the rate limiter. The render worker starts at once and keeps a second one loaded, so neither the first render nor the one after a failed render waits for a worker to load. It refuses a configuration with no `basebox`, `from` or `smtp` section, a `MAILER_DEFAULT_FROM` that is not on a `MAILER_FROM_DOMAINS` domain, and a `BB_ANON_KEY` the Basebox SDK cannot decode; each refusal is a `ConfigError` that names the variable.
 
 `startServer` prunes the send log, the session cache and the uploads that were never finished at once and then once a day, creates the app, and starts `Bun.serve`. `stop` clears the timer, stops the server, and closes the render worker, the relay connection and the database. The entry answers `SIGINT` and `SIGTERM` with that stop.
 
