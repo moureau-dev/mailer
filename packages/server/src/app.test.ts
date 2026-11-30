@@ -3,27 +3,28 @@ import { Elysia, t } from "elysia";
 import { MailerError } from "@mailer/core/types";
 import { createApp } from "./app.ts";
 import { errorShape } from "./middlewares";
+import { testDeps } from "./testing.ts";
 
 const get = (app: { handle: (request: Request) => Promise<Response> }, path: string, init?: RequestInit) =>
   app.handle(new Request(`http://mailer.test${path}`, init));
 
 describe("the app", () => {
   test("answers the health check", async () => {
-    const response = await get(createApp(), "/health");
+    const response = await get(createApp(testDeps()), "/health");
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ ok: true });
   });
 
   test("an unknown path is 404 with a code, and is never cached", async () => {
-    const response = await get(createApp(), "/nowhere");
+    const response = await get(createApp(testDeps()), "/nowhere");
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "not found", code: "NOT_FOUND" });
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   test("answers under /api and /v1 are never cached", async () => {
-    expect((await get(createApp(), "/api/nothing")).headers.get("cache-control")).toBe("no-store");
-    expect((await get(createApp(), "/v1/nothing")).headers.get("cache-control")).toBe("no-store");
+    expect((await get(createApp(testDeps()), "/api/nothing")).headers.get("cache-control")).toBe("no-store");
+    expect((await get(createApp(testDeps()), "/v1/nothing")).headers.get("cache-control")).toBe("no-store");
   });
 });
 
