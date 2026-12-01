@@ -82,6 +82,8 @@ Saving does not start until the draft's own checks pass. The server stores only 
 
 "Send test" opens a dialog that sends the template as it is in the editor, saved or not, to the signed-in address with `POST /api/templates/test`. It works on a new template before the first save; only a wrong subject, From, source or variable holds it back. The subject goes out starting with `[TEST] `. The dialog has one field per variable, starting from its sample, and a problem is shown beside the field it is about. When the instance has API keys, "Send as" chooses between the signed-in person and a key: a test sent as a key is logged under the key and the person, and counts toward the key's limit. `testSend.ts` holds the fields, the values, the choices and the request, with their tests.
 
+"Insert font" opens a dialog of Google Fonts families, each drawn in its own font, and puts one React Email `<Font>` tag per chosen weight in the template's `<Head>`, adding the head and the imports when they are missing. The font files stay on Google's CDN; `fonts.ts` holds the catalogue and reads the file addresses from Google's stylesheet, and `insert.ts` decides where the tags go.
+
 `draft.ts`, `preview.ts` and `save.ts` hold the logic and their tests.
 
 ## Emails

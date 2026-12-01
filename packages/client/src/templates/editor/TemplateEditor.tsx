@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { ArrowLeftIcon, CircleAlertIcon, ImagePlusIcon } from "lucide-react";
+import { ArrowLeftIcon, CircleAlertIcon, ImagePlusIcon, TypeIcon } from "lucide-react";
 import { ApiError, api, unwrap, type ListedImage, type Template } from "../../api.ts";
 import {
   Action,
@@ -28,6 +28,7 @@ import {
   withSlug,
   type Draft,
 } from "./draft.ts";
+import { FontPicker } from "./FontPicker.tsx";
 import { Preview } from "./Preview.tsx";
 import { debounced } from "./preview.ts";
 import { problemsByField, refusedField } from "./save.ts";
@@ -193,6 +194,9 @@ function EditorForm({
   const sourceEditor = useRef<SourceEditorHandle>(null);
   /** The image chosen in the picker, inserted once the picker has closed and let go of the focus. */
   const picked = useRef<ListedImage | null>(null);
+  const [choosingFont, setChoosingFont] = useState(false);
+  /** The font tags chosen in the font picker, inserted once the picker has closed and let go of the focus. */
+  const pickedFont = useRef<string[] | null>(null);
   const wide = useMediaQuery("(min-width: 1024px)");
 
   const dirty = !sameDraft({ a: draft, b: saved });
@@ -390,12 +394,18 @@ function EditorForm({
       </Field>
 
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="label-mono">Source</p>
-          <Action tone="secondary" size="inline" onClick={() => setPicking(true)}>
-            <ImagePlusIcon className="size-4" aria-hidden />
-            Insert image
-          </Action>
+          <div className="flex flex-wrap gap-2">
+            <Action tone="secondary" size="inline" onClick={() => setPicking(true)}>
+              <ImagePlusIcon className="size-4" aria-hidden />
+              Insert image
+            </Action>
+            <Action tone="secondary" size="inline" onClick={() => setChoosingFont(true)}>
+              <TypeIcon className="size-4" aria-hidden />
+              Insert font
+            </Action>
+          </div>
         </div>
         <div className="h-[520px]">
           <SourceEditor
@@ -519,6 +529,22 @@ function EditorForm({
           picked.current = null;
           if (!image) return false;
           sourceEditor.current?.insert({ text: imageTag(image), component: "Img" });
+          return true;
+        }}
+      />
+
+      <FontPicker
+        open={choosingFont}
+        onClose={() => setChoosingFont(false)}
+        onPick={(tags) => {
+          pickedFont.current = tags;
+          setChoosingFont(false);
+        }}
+        onClosed={() => {
+          const tags = pickedFont.current;
+          pickedFont.current = null;
+          if (!tags) return false;
+          sourceEditor.current?.insertInHead({ tags });
           return true;
         }}
       />

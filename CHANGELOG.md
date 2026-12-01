@@ -38,6 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CDN, and shared by everyone invited. Each has a public address, an alt text
   and the list of templates that use it, and the template editor inserts one as
   an `<Img>` tag where the cursor is. PNG, JPEG, GIF and WebP, up to 5 MB.
+- **Fonts** — the template editor puts a Google Fonts family in a template's
+  head as React Email `<Font>` tags, one per chosen weight, with a fallback for
+  the mail clients that do not load web fonts. The files stay on Google's CDN.
 - **Send log** — every send is recorded as `sent` or `failed` with its
   recipients, subject, template and key, without its body, and pruned after
   `MAILER_LOG_RETENTION_DAYS`. `GET /v1/emails/:id` reads a row the calling key

@@ -6,6 +6,7 @@ It is the shape of a hosted email API, on your own machine: a dashboard to write
 
 - **Templates** are React Email components written in the dashboard, with declared variables, a live preview, and the HTML, plain text and React source one click away.
 - **Images** are uploaded once to a gallery everyone invited shares, and inserted into a template as an `<Img>` tag from the editor. The files live on Basebox's CDN.
+- **Fonts** from Google Fonts are added to a template from the editor as React Email `<Font>` tags in its head. The files stay on Google's CDN.
 - **API keys** are created, rotated and deleted in the dashboard. Only a hash is stored.
 - **Sending** goes through your relay: by template with variables, or with raw HTML or text.
 - **The send log** shows every email the instance handed to the relay.

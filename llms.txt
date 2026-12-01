@@ -225,6 +225,7 @@ export default function ExportComplete({ name, archive }: { name: string; archiv
 - A template is identified by its slug: lowercase letters, digits and hyphens.
 - A template is saved only if it renders with its sample values.
 - Images are not attached to a send. Upload them in the dashboard under Images and point an `<Img src>` at the address the gallery gives.
+- A web font goes in `<Head>` as one `<Font>` per weight, imported from `react-email`. `webFont.url` is a font file such as a `.woff2` on `fonts.gstatic.com`, not a stylesheet. `fallbackFontFamily` is what Gmail and Outlook show, since they do not load web fonts. The last family in `<Head>` applies to the whole email.
 
 ---
 
