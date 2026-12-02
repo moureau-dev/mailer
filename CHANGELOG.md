@@ -20,7 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   can be sent to the signed-in address as a test before it is saved, as it is
   in the editor, with its sample values or others typed for that send, as the
   signed-in person or as one of the API keys. The subject of a test starts with
-  `[TEST] `.
+  `[TEST] `. A saved template shows the code that sends it, with its sample
+  values, as a call of the JavaScript SDK, a `fetch` or a curl command.
 - **Render worker** — templates are compiled and rendered in a worker thread. A
   render that outlasts five seconds ends with its worker replaced, and a worker
   is recycled after 200 distinct sources. A render that fails takes its worker

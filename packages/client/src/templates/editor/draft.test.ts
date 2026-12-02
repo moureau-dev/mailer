@@ -11,7 +11,7 @@ import {
   parseSample,
   sameDraft,
   sampleText,
-  sdkSnippet,
+  sendSnippet,
   slugify,
   STARTER_SOURCE,
   withName,
@@ -374,14 +374,15 @@ describe("sameDraft", () => {
   });
 });
 
-describe("sdkSnippet", () => {
+describe("sendSnippet", () => {
+  const origin = "https://mail.example.com";
   const variables: TemplateVariable[] = [
     { name: "name", type: "string", required: true, sample: "Ada" },
     { name: "count", type: "number", required: true, sample: 3 },
   ];
 
-  test("prints the send call with the samples as variables", () => {
-    expect(sdkSnippet({ slug: "welcome", variables })).toBe(`import { Mailer } from "@moureau/mailer";
+  test("prints the SDK call with the samples as variables", () => {
+    expect(sendSnippet({ kind: "sdk", slug: "welcome", variables, origin })).toBe(`import { Mailer } from "@moureau/mailer";
 
 const mailer = new Mailer({ apiKey: process.env.MAILER_API_KEY! });
 
@@ -395,11 +396,13 @@ const { data, error } = await mailer.emails.send({
 });`);
   });
 
-  test("leaves the variables block out when no variable has a sample", () => {
+  test("leaves the variables block out of the SDK call when no variable has a sample", () => {
     expect(
-      sdkSnippet({
+      sendSnippet({
+        kind: "sdk",
         slug: "welcome",
         variables: [{ name: "note", type: "string", required: false, sample: undefined }],
+        origin,
       }),
     ).toBe(`import { Mailer } from "@moureau/mailer";
 
@@ -412,10 +415,68 @@ const { data, error } = await mailer.emails.send({
   });
 
   test("escapes a double quote inside a string sample", () => {
-    const snippet = sdkSnippet({
+    const snippet = sendSnippet({
+      kind: "sdk",
       slug: "welcome",
       variables: [{ name: "name", type: "string", required: true, sample: 'He said "hi"' }],
+      origin,
     });
     expect(snippet).toContain('    name: "He said \\"hi\\"",');
+  });
+
+  test("prints a fetch that posts the samples to the instance with the key as a bearer token", () => {
+    expect(sendSnippet({ kind: "fetch", slug: "welcome", variables, origin })).toBe(
+      [
+        'const response = await fetch("https://mail.example.com/v1/emails", {',
+        '  method: "POST",',
+        "  headers: {",
+        "    Authorization: `Bearer ${process.env.MAILER_API_KEY}`,",
+        '    "Content-Type": "application/json",',
+        "  },",
+        "  body: JSON.stringify({",
+        '    to: "person@example.com",',
+        '    template: "welcome",',
+        "    variables: {",
+        '      name: "Ada",',
+        "      count: 3,",
+        "    },",
+        "  }),",
+        "});",
+        "",
+        "// { id } when the send was accepted, { error, code } when it was refused.",
+        "const data = await response.json();",
+      ].join("\n"),
+    );
+  });
+
+  test("prints a curl command that posts the samples to the instance", () => {
+    expect(sendSnippet({ kind: "curl", slug: "welcome", variables, origin })).toBe(
+      [
+        "curl https://mail.example.com/v1/emails \\",
+        '  -H "Authorization: Bearer $MAILER_API_KEY" \\',
+        '  -H "Content-Type: application/json" \\',
+        `  -d '{"to":"person@example.com","template":"welcome","variables":{"name":"Ada","count":3}}'`,
+      ].join("\n"),
+    );
+  });
+
+  test("leaves the variables out of the curl body when no variable has a sample", () => {
+    const snippet = sendSnippet({
+      kind: "curl",
+      slug: "welcome",
+      variables: [{ name: "note", type: "string", required: false, sample: undefined }],
+      origin,
+    });
+    expect(snippet).toEndWith(`-d '{"to":"person@example.com","template":"welcome"}'`);
+  });
+
+  test("keeps a single quote in a sample from ending the curl body", () => {
+    const snippet = sendSnippet({
+      kind: "curl",
+      slug: "welcome",
+      variables: [{ name: "name", type: "string", required: true, sample: "It's Ada" }],
+      origin,
+    });
+    expect(snippet).toEndWith(`"variables":{"name":"It'\\''s Ada"}}'`);
   });
 });

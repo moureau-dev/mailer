@@ -318,31 +318,100 @@ function comparableSample(variable: DraftVariable): unknown {
   return parsed.ok ? parsed.value : variable.sample;
 }
 
-/** The SDK call that sends this template, with its sample values as the variables. */
-export function sdkSnippet({
+/** A way the editor shows to send a template: the JavaScript SDK, plain `fetch`, or curl. */
+export type SnippetKind = "sdk" | "fetch" | "curl";
+
+/** The ways to send a template, in the order the tabs show them. */
+export const SNIPPET_KINDS: readonly { kind: SnippetKind; label: string }[] = [
+  { kind: "sdk", label: "JS SDK" },
+  { kind: "fetch", label: "JS (fetch)" },
+  { kind: "curl", label: "curl" },
+];
+
+const SNIPPET_RECIPIENT = "person@example.com";
+
+/** The fields of the message a snippet sends, as the lines of an object literal at an indentation. */
+function messageLines({
   slug,
-  variables,
+  samples,
+  indent,
 }: {
   slug: string;
-  variables: TemplateVariable[];
-}): string {
-  const withSamples = variables.filter((variable) => variable.sample !== undefined);
-  const lines = [
-    `import { Mailer } from "@moureau/mailer";`,
-    ``,
-    `const mailer = new Mailer({ apiKey: process.env.MAILER_API_KEY! });`,
-    ``,
-    `const { data, error } = await mailer.emails.send({`,
-    `  to: "person@example.com",`,
-    `  template: ${JSON.stringify(slug)},`,
-  ];
-  if (withSamples.length > 0) {
-    lines.push(`  variables: {`);
-    for (const variable of withSamples) {
-      lines.push(`    ${variable.name}: ${JSON.stringify(variable.sample)},`);
+  samples: TemplateVariable[];
+  indent: string;
+}): string[] {
+  const lines = [`${indent}to: ${JSON.stringify(SNIPPET_RECIPIENT)},`, `${indent}template: ${JSON.stringify(slug)},`];
+  if (samples.length > 0) {
+    lines.push(`${indent}variables: {`);
+    for (const variable of samples) {
+      lines.push(`${indent}  ${variable.name}: ${JSON.stringify(variable.sample)},`);
     }
-    lines.push(`  },`);
+    lines.push(`${indent}},`);
   }
-  lines.push(`});`);
-  return lines.join("\n");
+  return lines;
+}
+
+/**
+ * Code that sends this template, with its sample values as the variables: a
+ * call of the JavaScript SDK, a `fetch`, or a curl command. The last two post
+ * to `origin`, the address of the instance.
+ */
+export function sendSnippet({
+  kind,
+  slug,
+  variables,
+  origin,
+}: {
+  kind: SnippetKind;
+  slug: string;
+  variables: TemplateVariable[];
+  origin: string;
+}): string {
+  const samples = variables.filter((variable) => variable.sample !== undefined);
+  const url = `${origin}/v1/emails`;
+
+  if (kind === "sdk") {
+    return [
+      `import { Mailer } from "@moureau/mailer";`,
+      ``,
+      `const mailer = new Mailer({ apiKey: process.env.MAILER_API_KEY! });`,
+      ``,
+      `const { data, error } = await mailer.emails.send({`,
+      ...messageLines({ slug, samples, indent: "  " }),
+      `});`,
+    ].join("\n");
+  }
+
+  if (kind === "fetch") {
+    return [
+      `const response = await fetch(${JSON.stringify(url)}, {`,
+      `  method: "POST",`,
+      `  headers: {`,
+      "    Authorization: `Bearer ${process.env.MAILER_API_KEY}`,",
+      `    "Content-Type": "application/json",`,
+      `  },`,
+      `  body: JSON.stringify({`,
+      ...messageLines({ slug, samples, indent: "    " }),
+      `  }),`,
+      `});`,
+      ``,
+      `// { id } when the send was accepted, { error, code } when it was refused.`,
+      `const data = await response.json();`,
+    ].join("\n");
+  }
+
+  const body = JSON.stringify({
+    to: SNIPPET_RECIPIENT,
+    template: slug,
+    ...(samples.length > 0
+      ? { variables: Object.fromEntries(samples.map((variable) => [variable.name, variable.sample])) }
+      : {}),
+  });
+  return [
+    `curl ${url} \\`,
+    `  -H "Authorization: Bearer $MAILER_API_KEY" \\`,
+    `  -H "Content-Type: application/json" \\`,
+    // The body sits in single quotes, so one inside it has to close them, stand escaped, and open them again.
+    `  -d '${body.replaceAll("'", "'\\''")}'`,
+  ].join("\n");
 }
